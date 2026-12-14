@@ -83,12 +83,31 @@ export interface SetLog {
   done?: boolean;
 }
 
+export type PainSite = 'shin' | 'hip' | 'glute';
+
+export interface PainMark {
+  /** 0–10 */
+  lvl: number;
+  side?: 'L' | 'R' | 'B';
+  /** Mile the pain started, on runs. */
+  mile?: number;
+}
+
+/** 10-second morning check. */
+export interface DailyCheck {
+  pain: Partial<Record<PainSite, number>>;
+  legs?: 'fresh' | 'normal' | 'heavy';
+  at?: string;
+}
+
 export interface RunLog {
   miles?: string;
   minutes?: string;
   avgHr?: string;
   cadence?: string;
+  /** Kept in step with pain.shin for older charts. */
   shin?: number;
+  pain?: Partial<Record<PainSite, PainMark>>;
   rpe?: number;
   /** Elevation gain in feet (from Strava). */
   elev?: string;
@@ -131,6 +150,8 @@ export interface SessionLog {
 export interface CheckIn {
   feel?: number; // 1-5
   shinMax?: number; // 0-10
+  /** Worst outer hip / glute med pain, 0–10. */
+  hipMax?: number;
   legs?: 'fresh' | 'normal' | 'heavy' | 'sore';
   sleep?: string;
   notes?: string;

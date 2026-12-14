@@ -94,3 +94,13 @@ Strength days are Strava's guided workouts by default (switch back to the plan's
 | Weeks 9–12 | Power & propulsion | Impact & landings | Same as weeks 5–8 |
 
 Top-ups are worked out from what the week's workouts cover (calves ×2, shins, hops, hip stability, posterior chain, single-leg, trunk), so swapping a workout updates them. Progress shows a weekly strength-coverage grid. The workout catalogue is `src/data/stravaStrength.ts`.
+
+## Pain & the outer hip
+
+The block's main goal is getting long runs past ~10 mi without outer-hip (TFL / glute med) or shin pain.
+
+- **Morning check** (Today): shin, outer hip and glute med, 0–10, then a go / adjust / stop call with one-tap "shorten run" or "skip run".
+- **After runs**: pain by area and side, and the mile it started. Today prompts for runs synced from Strava without a rating.
+- **Long runs** (8 mi+): a 5-min glute med activation checklist plus in-run cues.
+- **Strength**: glute med counts twice a week, on two different days (side plank + leg lift, cable abduction, cued for glute med rather than TFL).
+- **Progress**: the "Pain-free distance" focus, a long-run chart showing where pain began on each run against the 10-mile line, and a weekly pain-by-area grid.

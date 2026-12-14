@@ -81,10 +81,10 @@ export function Ring({ value, max, color, size = 64, stroke = 7, children }: { v
 
 export const painZone = (n: number) => (n <= 2 ? 'good' : n <= 5 ? 'warn' : 'bad');
 
-export function PainScale({ value, onChange }: { value?: number; onChange: (n: number | undefined) => void }) {
+export function PainScale({ value, onChange, compact, label = 'Pain' }: { value?: number; onChange: (n: number | undefined) => void; compact?: boolean; label?: string }) {
   return (
     <div>
-      <div className="pain" role="radiogroup" aria-label="Shin pain 0 to 10">
+      <div className={`pain${compact ? ' compact' : ''}`} role="radiogroup" aria-label={`${label} 0 to 10`}>
         {Array.from({ length: 11 }, (_, n) => (
           <button
             key={n}
@@ -97,11 +97,11 @@ export function PainScale({ value, onChange }: { value?: number; onChange: (n: n
           </button>
         ))}
       </div>
-      <div className="pain-scale">
+      {!compact && <div className="pain-scale">
         <span style={{ borderColor: 'var(--good)' }}>0–2 carry on</span>
         <span style={{ borderColor: 'var(--warn)' }}>3–5 repeat week</span>
         <span style={{ borderColor: 'var(--bad)' }}>6+ stop &amp; get checked</span>
-      </div>
+      </div>}
     </div>
   );
 }

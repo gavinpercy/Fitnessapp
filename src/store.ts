@@ -4,6 +4,7 @@ import type {
   CheckIn,
   CheckpointKey,
   CheckpointTime,
+  DailyCheck,
   Item,
   Program,
   Session,
@@ -24,6 +25,9 @@ interface State {
   program: Program;
   logs: Record<string, SessionLog>;
   checkIns: Record<string, CheckIn>;
+  /** Morning checks by date (yyyy-mm-dd). */
+  daily: Record<string, DailyCheck>;
+  setDaily: (date: string, c: DailyCheck) => void;
   checkpoints: Partial<Record<CheckpointKey, Partial<Record<CheckpointTime, string>>>>;
   settings: Settings;
   strava: StravaState;
@@ -116,10 +120,12 @@ export const useStore = create<State>()(
       program: buildProgram(),
       logs: {},
       checkIns: {},
+      daily: {},
       checkpoints: { z2pace: { start: '12:09' } },
       settings: DEFAULT_SETTINGS,
       strava: { imported: {} },
 
+      setDaily: (date, c) => set((st) => ({ daily: { ...st.daily, [date]: { ...c, at: new Date().toISOString() } } })),
       setStrava: (p) => set((st) => ({ strava: { ...st.strava, ...p } })),
       applySync: ({ program, logs, imported, checkpoints }) =>
         set((st) => ({
@@ -361,6 +367,7 @@ export const useStore = create<State>()(
           program: d.program,
           logs: d.logs ?? {},
           checkIns: d.checkIns ?? {},
+          daily: d.daily ?? {},
           checkpoints: d.checkpoints ?? {},
           settings: { ...DEFAULT_SETTINGS, ...d.settings },
         });
@@ -372,6 +379,7 @@ export const useStore = create<State>()(
           program: buildProgram(get().settings.strengthMode ?? 'strava'),
           logs: {},
           checkIns: {},
+          daily: {},
           checkpoints: { z2pace: { start: '12:09' } },
           settings: get().settings,
           // Keep the Strava link, but let past activities be imported again into the fresh plan.
@@ -380,7 +388,7 @@ export const useStore = create<State>()(
     }),
     {
       name: 'durability-block',
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
         const st = persisted as Pick<State, 'program' | 'logs' | 'settings'>;
         if (version < 2 && st?.program?.weeks) {
@@ -388,12 +396,17 @@ export const useStore = create<State>()(
           st.settings = { ...DEFAULT_SETTINGS, ...st.settings, strengthMode: 'strava' };
           st.program = convertStrength(st.program, 'strava', currentWeekIdx(st.program, st.settings), st.logs ?? {});
         }
+        if (version < 3 && st?.program?.weeks && (st.settings?.strengthMode ?? 'strava') === 'strava') {
+          // Glute med now counts twice a week (outer-hip pain): re-work the top-ups.
+          st.program = { ...st.program, weeks: st.program.weeks.map((w) => retopWeek(w, st.logs ?? {})) };
+        }
         return st as unknown as State;
       },
       partialize: (s) => ({
         program: s.program,
         logs: s.logs,
         checkIns: s.checkIns,
+        daily: s.daily,
         checkpoints: s.checkpoints,
         settings: s.settings,
         strava: s.strava,

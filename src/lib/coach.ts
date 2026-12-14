@@ -1,6 +1,7 @@
-import type { HalfStats, Program, RunAnalysis, RunKind, Session, SessionLog, Settings, Week } from '../types';
+import type { DailyCheck, HalfStats, Program, RunAnalysis, RunKind, Session, SessionLog, Settings, Week } from '../types';
 import { addDays, parseDuration, parseISO, toISO, today } from './dates';
 import { toSpm } from './strava';
+import { painOnset, runPainMax, PAIN_SITES } from './pain';
 
 // ------------------------------------------------------------------ zones & targets
 
@@ -30,6 +31,7 @@ export const BASELINE = {
     note: 'SATX Marathon, Dec 6: HR fell late while pace and cadence collapsed — legs, not lungs.',
   },
   longRunHr: 'Nov 21, 12 mi: avg 153 bpm (Z4), drifting 147 → 157',
+  pain: 'Outer hip (TFL / glute med) pain on runs over ~10 mi; marathon fell apart at mi 17',
   longShare: '45–50% of the week (e.g. 18 of 36 mi)',
   ramp: 'Weekly miles jumped up to +450% after a down week (6 → 34 mi)',
 };
@@ -200,7 +202,7 @@ export const longRuns = (runs: RunRow[]) => runs.filter((r) => isLong(r) && r.an
 export type Status = 'good' | 'watch' | 'fix' | 'none';
 
 export interface Focus {
-  key: 'easy' | 'cadence' | 'durability' | 'load';
+  key: 'pain' | 'easy' | 'cadence' | 'durability' | 'load';
   title: string;
   value: string;
   unit?: string;
@@ -217,10 +219,46 @@ const milesBetween = (runs: RunRow[], from: Date, to: Date) => {
   return runs.filter((r) => r.date >= a && r.date <= b).reduce((s, r) => s + r.miles, 0);
 };
 
-export function focusAreas(program: Program, logs: Record<string, SessionLog>, settings: Settings, now = today()): Focus[] {
+export function focusAreas(
+  program: Program,
+  logs: Record<string, SessionLog>,
+  settings: Settings,
+  now = today(),
+  daily: Record<string, DailyCheck> = {},
+): Focus[] {
   const runs = collectRuns(program, logs, settings).filter((r) => r.date <= toISO(now));
   const recent = runs.filter((r) => r.date > toISO(addDays(now, -14)));
   const out: Focus[] = [];
+
+  // 0. Pain-free distance: the whole point of the block.
+  const rated = runs.filter((r) => r.date > toISO(addDays(now, -21)) && runPainMax(r.log.run) !== undefined);
+  const free = rated.filter((r) => runPainMax(r.log.run)! <= 2);
+  const freeMax = free.length ? Math.max(...free.map((r) => r.miles)) : undefined;
+  const dailyWorst = Object.entries(daily)
+    .filter(([d, c]) => d > toISO(addDays(now, -14)) && d <= toISO(now) && c.at)
+    .flatMap(([, c]) => Object.values(c.pain).filter((v): v is number => v !== undefined));
+  const worst = Math.max(-1, ...recent.map((r) => runPainMax(r.log.run) ?? -1), ...dailyWorst);
+  const lastOnset = [...rated].reverse().find((r) => painOnset(r.log.run) !== undefined);
+  const where = lastOnset
+    ? PAIN_SITES.filter((p) => (lastOnset.log.run?.pain?.[p.key]?.lvl ?? 0) >= 3).map((p) => p.short.toLowerCase()).join(' & ')
+    : '';
+  out.push({
+    key: 'pain',
+    title: 'Pain-free distance',
+    value: freeMax === undefined ? '–' : `${+freeMax.toFixed(1)}`,
+    unit: freeMax === undefined ? undefined : 'mi',
+    target: 'Long runs past 10 mi with shins & outer hip ≤2/10',
+    status: worst < 0 ? 'none' : worst >= 6 ? 'fix' : worst >= 3 ? 'watch' : 'good',
+    cue:
+      worst < 0
+        ? 'Log pain after runs (and the morning check) to see this.'
+        : lastOnset
+          ? `Last flare: ${where} from mile ${painOnset(lastOnset.log.run)}. Goal: push that mile later, then gone.`
+          : worst <= 2
+            ? 'No flare-ups in 2 weeks. Keep the glute med work going.'
+            : 'Some pain this fortnight: keep the hip top-ups and hold the long run until it settles.',
+    baseline: BASELINE.pain,
+  });
 
   // 1. Easy means easy
   const easy = easyShare(recent);

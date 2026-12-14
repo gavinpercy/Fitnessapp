@@ -1,5 +1,7 @@
 import { HalfCompare, ZoneBar } from './Coach';
 import { StravaWorkoutCard } from './StravaStrength';
+import { LongRunPrep, PainEntry } from './Pain';
+import { runPainMax } from '../lib/pain';
 import { useState } from 'react';
 import type { CheckpointKey, Item, Session, SessionLog, SetLog, Week } from '../types';
 import { useStore, lastSetsFor } from '../store';
@@ -8,7 +10,7 @@ import { RUN_KIND_INFO, PHASE_INFO } from '../data/program';
 import { DOW, DOW_LONG, fmtPace, fmtShort, parseDuration, fmtMinutes } from '../lib/dates';
 import { weekDays } from '../lib/plan';
 import { Icon, PILLAR_ICON, PILLAR_LABEL } from './Icon';
-import { PainScale, Sheet, ShinAdvice, Segmented } from './common';
+import { Sheet, ShinAdvice, Segmented } from './common';
 import { ItemEditor } from './ItemEditor';
 import { FromStrava } from './Strava';
 
@@ -266,6 +268,10 @@ function RunPanel({ session, week, log, patch }: { session: Session; week: Week;
         </div>
       </details>
 
+      {(run.kind === 'long' || run.miles >= 8) && (
+        <LongRunPrep miles={run.miles} checks={checks} toggle={(k) => patch({ checks: { ...checks, [k]: !checks[k] } })} />
+      )}
+
       <div className="section-title"><h2>Log your run</h2>{log.strava && <span className="faint" style={{ fontSize: 12.5 }}>edit anything below</span>}</div>
       {log.strava && <FromStrava id={log.strava.id} name={log.strava.name} />}
       {(r.an?.zones || r.an?.h1) && (
@@ -326,10 +332,14 @@ function RunPanel({ session, week, log, patch }: { session: Session; week: Week;
       )}
 
       <div className="field">
-        <label>Shin pain during the run</label>
-        <PainScale value={r.shin} onChange={(shin) => setRun({ shin })} />
+        <label>Any pain on the run?</label>
+        <PainEntry
+          onRun
+          value={r.pain ?? (r.shin !== undefined ? { shin: { lvl: r.shin } } : {})}
+          onChange={(pain) => setRun({ pain, shin: pain.shin?.lvl })}
+        />
       </div>
-      <ShinAdvice value={r.shin} />
+      <ShinAdvice value={runPainMax(r)} />
 
       <div className="field">
         <label>How did it feel?</label>

@@ -9,6 +9,8 @@ import { Ring } from '../components/common';
 import { StravaToday } from '../components/Strava';
 import { FocusStrip } from '../components/Coach';
 import { focusAreas } from '../lib/coach';
+import { MorningCheck } from '../components/Pain';
+import { toISO, addDays } from '../lib/dates';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -21,6 +23,7 @@ export function Today() {
   const logs = useStore((s) => s.logs);
   const checkIns = useStore((s) => s.checkIns);
   const moveSession = useStore((s) => s.moveSession);
+  const daily = useStore((s) => s.daily);
   const { showPlanWeek, openCheckIn, openSession, setTab } = useUI();
   const pos = locate(program, settings);
   const now = today();
@@ -64,6 +67,33 @@ export function Today() {
     <>
       <Head eyebrow={`${DOW_LONG[pos.day]}, ${fmtShort(now)}`} title={greeting()} />
       <StravaToday />
+      <MorningCheck date={toISO(now)} todays={todays} week={week} />
+
+      {(() => {
+        // Runs from the last 3 days that synced without a pain/effort rating.
+        const unrated: { weekId: string; s: (typeof todays)[number]; day: number }[] = [];
+        for (let back = 0; back <= 3; back++) {
+          const p = locate(program, settings, addDays(now, -back));
+          if (p.kind !== 'in') continue;
+          const w = program.weeks[p.weekIdx];
+          for (const s of w.days[p.day].sessions) {
+            const l = logs[s.id];
+            if (s.run && l?.done && l.strava && !l.run?.pain && l.run?.shin === undefined && !l.run?.rpe) unrated.push({ weekId: w.id, s, day: back });
+          }
+        }
+        const u = unrated[0];
+        if (!u) return null;
+        return (
+          <button className="list-btn" style={{ marginTop: 12, borderColor: 'color-mix(in srgb, var(--run) 45%, var(--line))' }} onClick={() => openSession(u.weekId, u.s.id)}>
+            <span style={{ color: 'var(--run)' }}><Icon name="run" size={22} /></span>
+            <span className="grow">
+              <div style={{ fontWeight: 650 }}>Rate {u.day === 0 ? 'today’s' : u.day === 1 ? 'yesterday’s' : 'your'} {u.s.title.toLowerCase()}</div>
+              <div className="muted" style={{ fontSize: 13 }}>2 taps: any shin or hip pain, and the mile it started.</div>
+            </span>
+            <Icon name="right" />
+          </button>
+        );
+      })()}
 
       {/* Week hero */}
       <div className="card hero">
@@ -181,7 +211,7 @@ export function Today() {
       })()}
 
       {(() => {
-        const focus = focusAreas(program, logs, settings, now);
+        const focus = focusAreas(program, logs, settings, now, daily);
         return focus.some((f) => f.status !== 'none') ? (
           <div style={{ marginTop: 16 }}>
             <FocusStrip items={focus} onOpen={() => setTab('progress')} />

@@ -102,6 +102,7 @@ export const STRENGTH_A: LiftDef[] = [
     key: 'cable-abd',
     name: 'Standing cable hip abduction',
     equipment: 'Cable with ankle cuff',
+    note: 'Toes forward, leg slightly behind you: glute med, not TFL',
     leftFirst: true,
     extraLeftSet: true,
     rx: [[2, '15/side'], [3, '12/side'], [3, '10/side']],
@@ -169,6 +170,20 @@ export const STRENGTH_B: LiftDef[] = [
     name: 'Pallof press (core, anti-rotation)',
     equipment: 'Cable',
     rx: [[2, '10/side'], [3, '10/side'], [3, '12/side']],
+  },
+];
+
+/** Top-up only: glute med work for the outer-hip (TFL) problem. */
+const EXTRA_DEFS: LiftDef[] = [
+  {
+    key: 'side-plank-abd',
+    name: 'Side plank + top-leg lift (glute med)',
+    equipment: 'Mat; band above knees later',
+    note: 'Top leg slightly behind you, toes down',
+    leftFirst: true,
+    extraLeftSet: true,
+    tracksWeight: false,
+    rx: [[2, '8/side'], [3, '10/side'], [3, '12/side', '+ band']],
   },
 ];
 
@@ -326,6 +341,7 @@ const ITEM_TARGET: Record<string, Target> = {
   'calf-lower': 'calf',
   'tib-raise': 'shin',
   'cable-abd': 'hipStab',
+  'side-plank-abd': 'hipStab',
   copenhagen: 'hipStab',
   rdl: 'hinge',
   'hip-thrust': 'hinge',
@@ -352,7 +368,7 @@ const TOPUP: Record<Target, string[]> = {
   calf: ['calf-lower', 'calf-standing'],
   shin: ['tib-raise'],
   plyo: [],
-  hipStab: ['cable-abd'],
+  hipStab: ['side-plank-abd', 'cable-abd'],
   hinge: ['sl-rdl'],
   singleLeg: ['bss'],
   core: ['pallof'],
@@ -377,21 +393,24 @@ export function retopWeek(week: Week, logs: Record<string, { done?: boolean; ski
   const plan = new Map<string, Item[]>(editable.map((s) => [s.id, []]));
   const lowerSlot = editable.find((s) => s.id.endsWith('strA')) ?? editable[0];
   const hipSlot = editable.find((s) => s.id.endsWith('strB')) ?? editable[editable.length - 1];
+  const has = (slot: Session, t: Target) =>
+    sessionTargets({ ...slot, items: [] }).includes(t) || plan.get(slot.id)!.some((i) => itemTarget(i.key) === t);
   for (const t of TARGETS.map((x) => x.key)) {
     const missing = need[t] - count[t];
-    if (missing <= 0) continue;
-    // Prefer the usual slot for this kind of work, but spread a target across days when possible.
-    const order = LOWER.includes(t) ? [lowerSlot, hipSlot] : [hipSlot, lowerSlot];
-    const slot = order.find((x) => !sessionTargets({ ...x, items: [] }).includes(t)) ?? order[0];
-    const items =
-      t === 'plyo'
-        ? hops(week.num)
-        : lifts(
-            [...STRENGTH_A, ...STRENGTH_B].filter((d) => TOPUP[t].slice(0, missing).includes(d.key)),
-            week.num,
-            { light: week.num <= 0 },
-          );
-    plan.get(slot.id)!.push(...items.map((i) => ({ ...i, id: `${slot.id}-${i.key}`, auto: true })));
+    for (let k = 0; k < missing; k++) {
+      // Prefer the usual slot for this kind of work, but spread a target across days when possible.
+      const order = LOWER.includes(t) ? [lowerSlot, hipSlot] : [hipSlot, lowerSlot];
+      const slot = order.find((x) => !has(x, t)) ?? order[0];
+      const items =
+        t === 'plyo'
+          ? hops(week.num)
+          : lifts(
+              [...STRENGTH_A, ...STRENGTH_B, ...EXTRA_DEFS].filter((d) => d.key === TOPUP[t][k]),
+              week.num,
+              { light: week.num <= 0 },
+            );
+      plan.get(slot.id)!.push(...items.map((i) => ({ ...i, id: `${slot.id}-${i.key}`, auto: true })));
+    }
   }
   return {
     ...week,

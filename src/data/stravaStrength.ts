@@ -10,14 +10,14 @@ export const TARGETS: { key: Target; label: string; why: string }[] = [
   { key: 'calf', label: 'Calves & Achilles', why: 'They absorb most of each landing. Weak calves pass the load to the shins.' },
   { key: 'shin', label: 'Shins (tibialis)', why: 'Directly strengthens the muscle that hurts with shin splints.' },
   { key: 'plyo', label: 'Hops & elastic', why: 'Stiffer, springier tendons: less effort per stride late in a run.' },
-  { key: 'hipStab', label: 'Hip stability', why: 'Glute med and adductors stop the knee and pelvis collapsing when tired.' },
+  { key: 'hipStab', label: 'Glute med & hips', why: 'Your outer-hip (TFL) pain is the TFL covering for a tired glute med. A stronger glute med keeps the pelvis level past 10 miles.' },
   { key: 'hinge', label: 'Posterior chain', why: 'Hamstrings and glutes drive the stride, so the quads and calves do less.' },
   { key: 'singleLeg', label: 'Single-leg strength', why: 'Running is one leg at a time. This is also where the left side catches up.' },
   { key: 'core', label: 'Trunk', why: 'Holds posture when form starts to fade.' },
 ];
 
-/** How many times a week each target should be hit. Calves twice: they matter most for shins. */
-export const WEEKLY_NEED: Record<Target, number> = { calf: 2, shin: 1, plyo: 1, hipStab: 1, hinge: 1, singleLeg: 1, core: 1 };
+/** How many times a week each target should be hit. Calves (shins) and glute med (outer hip) twice: your two trouble spots. */
+export const WEEKLY_NEED: Record<Target, number> = { calf: 2, shin: 1, plyo: 1, hipStab: 2, hinge: 1, singleLeg: 1, core: 1 };
 
 export interface StravaExercise {
   name: string;

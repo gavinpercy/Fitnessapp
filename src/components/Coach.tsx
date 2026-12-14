@@ -7,7 +7,7 @@ export function FocusGrid({ items }: { items: Focus[] }) {
   return (
     <div className="focus-grid">
       {items.map((f) => (
-        <div key={f.key} className="focus" style={{ ['--st' as string]: STATUS_COLOR[f.status] }}>
+        <div key={f.key} className={`focus${f.key === 'pain' ? ' wide' : ''}`} style={{ ['--st' as string]: STATUS_COLOR[f.status] }}>
           <div className="row between">
             <span className="focus-title">{f.title}</span>
             <span className="focus-st"><i />{STATUS_LABEL[f.status]}</span>

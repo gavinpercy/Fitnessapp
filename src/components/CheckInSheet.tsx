@@ -27,7 +27,7 @@ function CheckInSheet({ weekId, onClose }: { weekId: string; onClose: () => void
   const lm = loggedMiles(week, st.logs);
   const save = () => st.setCheckIn(weekId, c);
 
-  const shin = c.shinMax;
+  const shin = c.shinMax === undefined && c.hipMax === undefined ? undefined : Math.max(c.shinMax ?? 0, c.hipMax ?? 0);
   const zone = shin === undefined ? undefined : painZone(shin);
   const struggling = (c.feel !== undefined && c.feel <= 1) || c.legs === 'sore';
 
@@ -84,6 +84,10 @@ function CheckInSheet({ weekId, onClose }: { weekId: string; onClose: () => void
           <PainScale value={c.shinMax} onChange={(v) => setC({ ...c, shinMax: v })} />
         </div>
         <div className="field">
+          <label>Worst outer hip / glute med pain this week</label>
+          <PainScale value={c.hipMax} onChange={(v) => setC({ ...c, hipMax: v })} />
+        </div>
+        <div className="field">
           <label>Legs right now</label>
           <Segmented
             value={(c.legs ?? '') as NonNullable<CheckIn['legs']>}
@@ -109,12 +113,12 @@ function CheckInSheet({ weekId, onClose }: { weekId: string; onClose: () => void
 
         <div className="section-title"><h2>Recommendation for next week</h2></div>
         {zone === undefined && c.feel === undefined && (
-          <p className="faint" style={{ fontSize: 14 }}>Fill in shin pain and how the week felt to get a suggestion.</p>
+          <p className="faint" style={{ fontSize: 14 }}>Fill in shin and hip pain and how the week felt to get a suggestion.</p>
         )}
         {zone === 'bad' && (
           <div className="callout bad">
             <span className="ic"><Icon name="alert" /></span>
-            <span><strong>Stop running and get your shin checked.</strong> Above 5/10, or sharp pain in one spot on the bone, can be a stress reaction. Strength for the upper leg and mobility are fine if pain-free.</span>
+            <span><strong>Stop running and get it checked.</strong> Above 5/10 (or sharp pain in one spot on the shin bone) needs a physio or doctor before you build again. Strength for the upper leg and mobility are fine if pain-free.</span>
           </div>
         )}
         {zone === 'warn' && next && (

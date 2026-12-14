@@ -25,8 +25,8 @@ export function Guide() {
   const start = parseISO(settings.startDate);
 
   const exportData = () => {
-    const { program, logs, checkIns, checkpoints, settings } = useStore.getState();
-    const blob = new Blob([JSON.stringify({ app: 'durability-block', version: 1, exportedAt: new Date().toISOString(), program, logs, checkIns, checkpoints, settings }, null, 2)], { type: 'application/json' });
+    const { program, logs, checkIns, daily, checkpoints, settings } = useStore.getState();
+    const blob = new Blob([JSON.stringify({ app: 'durability-block', version: 1, exportedAt: new Date().toISOString(), program, logs, checkIns, daily, checkpoints, settings }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `durability-block-${new Date().toISOString().slice(0, 10)}.json`;
@@ -96,7 +96,7 @@ export function Guide() {
       {/* ---- Rules */}
       <div className="section-title"><h2>The rules</h2></div>
       <div className="card">
-        <div style={{ fontWeight: 650, marginBottom: 10 }}>Shin pain rule</div>
+        <div style={{ fontWeight: 650, marginBottom: 10 }}>Pain rule · shins, outer hip, glute med</div>
         <div style={{ display: 'grid', gridTemplateColumns: '3fr 3fr 5fr', gap: 4 }}>
           {[
             { c: 'var(--good)', n: '0–2', t: 'Carry on if no worse next morning' },
@@ -112,7 +112,7 @@ export function Guide() {
       </div>
       {[
         { ic: 'strength', c: 'var(--strength)', t: 'Left side first', b: "Start every single-leg set on the left and match the right to the left's reps. One extra left set of split squats, cable abduction and single-leg calf lowering until the Checkpoint gaps close." },
-        { ic: 'mobility', c: 'var(--mobility)', t: 'TFL', b: 'TFL pain often means it is covering for a weak glute med. Cable abduction, step-ups and single-leg hip thrusts train the glute to take the job back. Release the TFL in mobility 2 and 3.' },
+        { ic: 'mobility', c: 'var(--mobility)', t: 'TFL', b: 'TFL pain often means it is covering for a weak glute med. Cable abduction, step-ups and single-leg hip thrusts train the glute to take the job back. Release the TFL in mobility 2 and 3. Before every long run, do the 5-min hip activation in the run card, and note the mile any outer-hip pain starts: pushing that mile later is how you know it is working.' },
         { ic: 'run', c: 'var(--run)', t: 'Cadence', b: 'Long runs sit around 165–170 spm. Over weeks 1–8, nudge easy runs up ~5% to 173–176 with the Coros metronome — less load at the knee and shins (Heiderscheit 2011).' },
         { ic: 'calendar', c: 'var(--test)', t: 'Mileage', b: "Don't add miles beyond the plan, even on good weeks. Weeks 4, 8 and 12 are lighter for a reason." },
         { ic: 'flame', c: 'var(--strength)', t: 'Hops', b: '5 min at the start of each strength session. Pogos → A-skips → line hops → single-leg pogos & bounds. Quiet, quick contacts. Only when shins are 0–2/10; if they flare, repeat the previous step.' },

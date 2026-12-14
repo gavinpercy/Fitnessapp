@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useStore, plannedMiles, loggedMiles, pillarCounts, maxShin } from '../store';
+import { useStore, plannedMiles, loggedMiles, pillarCounts } from '../store';
 import type { CheckpointTime } from '../types';
 import { fmtPace, parsePace } from '../lib/dates';
 import { MileageChart, ConsistencyGrid, LineChart, LeftRight } from '../components/Charts';
@@ -9,6 +9,9 @@ import { CADENCE_TARGET, EASY_KINDS, collectRuns, focusAreas, longRuns, weeklySe
 import { fmtShort, parseISO } from '../lib/dates';
 import { TARGETS, WEEKLY_NEED, type Target } from '../data/stravaStrength';
 import { sessionTargets } from '../data/program';
+import { LongRunPainChart, PainGrid } from '../components/Pain';
+import { PAIN_SITES, painOnset, runPainMax, weekPain } from '../lib/pain';
+import type { PainSite } from '../types';
 
 const TIMES: { key: CheckpointTime; label: string }[] = [
   { key: 'start', label: 'Start' },
@@ -20,13 +23,13 @@ const TIMES: { key: CheckpointTime; label: string }[] = [
 export function Progress() {
   const program = useStore((s) => s.program);
   const logs = useStore((s) => s.logs);
-  const checkIns = useStore((s) => s.checkIns);
   const cps = useStore((s) => s.checkpoints);
   const setCp = useStore((s) => s.setCheckpoint);
   const units = useStore((s) => s.settings.units);
   const settings = useStore((s) => s.settings);
+  const daily = useStore((s) => s.daily);
 
-  const focus = useMemo(() => focusAreas(program, logs, settings), [program, logs, settings]);
+  const focus = useMemo(() => focusAreas(program, logs, settings, undefined, daily), [program, logs, settings, daily]);
   const runs = useMemo(() => collectRuns(program, logs, settings), [program, logs, settings]);
   const series = useMemo(() => weeklySeries(program, logs, settings), [program, logs, settings]);
   const zoneWeeks = series
@@ -115,6 +118,31 @@ export function Progress() {
         <div style={{ marginTop: 12 }}><Baseline /></div>
       </details>
 
+      <div className="section-title"><h2>Long runs & pain</h2><span className="muted">runs of 6 mi+</span></div>
+      <div className="card">
+        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>Green = pain-free. The coloured tail starts at the mile pain began. Goal: green bars past the 10-mile line.</p>
+        <LongRunPainChart
+          runs={runs
+            .filter((r) => r.miles >= 6)
+            .slice(-10)
+            .map((r) => ({ label: fmtShort(parseISO(r.date)), miles: r.miles, onset: painOnset(r.log.run), worst: runPainMax(r.log.run) }))}
+        />
+      </div>
+
+      <div className="section-title"><h2>Pain by area</h2><span className="muted">worst each week</span></div>
+      <div className="card">
+        <PainGrid
+          weeks={weeks.map((w) => w.short)}
+          values={Object.fromEntries(PAIN_SITES.map((p) => [p.key, weeks.map((w) => weekPain(w, program.weeks.indexOf(w), logs, daily, settings, p.key))])) as Record<PainSite, (number | undefined)[]>}
+        />
+        <div className="legend" style={{ marginTop: 10, marginBottom: 0 }}>
+          <span><i style={{ background: 'var(--good)' }} /> 0–2</span>
+          <span><i style={{ background: 'var(--warn)' }} /> 3–5</span>
+          <span><i style={{ background: 'var(--bad)' }} /> 6+</span>
+          <span className="faint">from runs + morning checks</span>
+        </div>
+      </div>
+
       <div className="section-title"><h2>Easy-run heart rate</h2><span className="muted">time in zones</span></div>
       <div className="card">
         <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>More teal, less amber and orange. Aim for 80%+ of easy-run time at {'≤'}145 bpm.</p>
@@ -199,7 +227,7 @@ export function Progress() {
 
       <div className="section-title"><h2>Strength coverage</h2><span className="muted">what your legs trained</span></div>
       <div className="card">
-        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>Filled = trained that week (Strava workouts + top-ups). Calves count twice: they matter most for shins.</p>
+        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>Filled = trained that week (Strava workouts + top-ups). Calves and glute med count twice: they protect your shins and outer hip.</p>
         <ConsistencyGrid
           weeks={weeks.map((w) => w.short)}
           rows={TARGETS.map((t) => ({ label: t.label.split(' ')[0].replace('Posterior', 'Hinge').replace('Single-leg', '1-leg'), color: 'var(--strength)', values: weeks.map((w) => coverage(w, t.key)) }))}
@@ -281,28 +309,6 @@ export function Progress() {
         <LineChart label="Heaviest set per week" points={liftPoints} color="var(--strength)" format={(v) => String(Math.round(v))} unit={` ${units}`} />
       </div>
 
-      <div className="section-title"><h2>Shin pain</h2><span className="muted">worst each week</span></div>
-      <div className="card">
-        <LineChart
-          label="Worst shin pain each week"
-          points={weeks.map((w) => ({ x: w.short, y: checkIns[w.id]?.shinMax ?? maxShin(w, logs) }))}
-          color="var(--text)"
-          format={(v) => String(Math.round(v))}
-          unit="/10"
-          yMin={0}
-          yMax={10}
-          bands={[
-            { from: 0, to: 2.5, color: 'var(--good)' },
-            { from: 2.5, to: 5.5, color: 'var(--warn)' },
-            { from: 5.5, to: 10, color: 'var(--bad)' },
-          ]}
-        />
-        <div className="legend" style={{ marginTop: 8, marginBottom: 0 }}>
-          <span><i style={{ background: 'var(--good)', opacity: 0.6 }} /> 0–2 carry on</span>
-          <span><i style={{ background: 'var(--warn)', opacity: 0.6 }} /> 3–5 hold</span>
-          <span><i style={{ background: 'var(--bad)', opacity: 0.6 }} /> 6+ stop</span>
-        </div>
-      </div>
     </>
   );
 }

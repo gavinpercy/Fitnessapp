@@ -1,3 +1,4 @@
+import { HalfCompare, ZoneBar } from './Coach';
 import { useState } from 'react';
 import type { CheckpointKey, Item, Session, SessionLog, SetLog, Week } from '../types';
 import { useStore, lastSetsFor } from '../store';
@@ -266,6 +267,19 @@ function RunPanel({ session, week, log, patch }: { session: Session; week: Week;
 
       <div className="section-title"><h2>Log your run</h2>{log.strava && <span className="faint" style={{ fontSize: 12.5 }}>edit anything below</span>}</div>
       {log.strava && <FromStrava id={log.strava.id} name={log.strava.name} />}
+      {(r.an?.zones || r.an?.h1) && (
+        <div className="card flat">
+          <div className="row between" style={{ marginBottom: 8 }}>
+            <span style={{ fontWeight: 600 }}>How it went</span>
+            <span className="faint" style={{ fontSize: 12.5 }}>
+              {r.an.easyPct !== undefined && <>{r.an.easyPct}% at ≤145 bpm</>}
+              {r.elev && Number(r.elev) > 0 && <> · +{r.elev} ft</>}
+            </span>
+          </div>
+          {r.an.zones && <ZoneBar zones={r.an.zones} />}
+          {r.an.h1 && <div style={{ marginTop: 12 }}><HalfCompare an={r.an} /></div>}
+        </div>
+      )}
       <div className="grid2">
         <div className="field">
           <label>Distance (mi)</label>

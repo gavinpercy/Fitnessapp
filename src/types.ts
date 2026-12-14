@@ -86,6 +86,30 @@ export interface RunLog {
   cadence?: string;
   shin?: number;
   rpe?: number;
+  /** Elevation gain in feet (from Strava). */
+  elev?: string;
+  /** Worked out from Strava's second-by-second data. */
+  an?: RunAnalysis;
+}
+
+export interface HalfStats {
+  /** min per mile */
+  pace?: number;
+  hr?: number;
+  cad?: number;
+}
+
+/** How a run held together, from heart-rate, cadence and speed streams. */
+export interface RunAnalysis {
+  /** Seconds spent in heart-rate zones 1–5. */
+  zones?: number[];
+  /** % of moving time at or under the easy ceiling (145 bpm). */
+  easyPct?: number;
+  /** First vs second half of moving time (after a 10 min warm-up on longer runs). */
+  h1?: HalfStats;
+  h2?: HalfStats;
+  /** Pace-to-heart-rate decoupling, %: how much efficiency slipped in the second half. */
+  decoupling?: number;
 }
 
 export interface SessionLog {

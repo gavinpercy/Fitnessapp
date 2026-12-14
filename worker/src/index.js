@@ -43,6 +43,8 @@ export default {
           return json(await activities(req, url, env), cors);
         case '/laps':
           return json(await laps(req, url, env), cors);
+        case '/streams':
+          return json(await streams(req, url, env), cors);
         case '/disconnect':
           if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
           return json(await disconnect(req, env), cors);
@@ -146,6 +148,7 @@ async function stravaGet(env, key, path) {
     await env.TOKENS.delete(key);
     throw new HttpError(401, 'not_connected', 'Strava access was revoked');
   }
+  if (res.status === 404) throw new HttpError(404, 'not_found', 'Not found on Strava');
   if (res.status === 429) throw new HttpError(429, 'rate_limited', 'Strava rate limit reached — try again in 15 minutes');
   if (!res.ok) throw new HttpError(502, 'strava_error', `Strava responded ${res.status}`);
   return res.json();
@@ -231,6 +234,7 @@ async function activities(req, url, env) {
         hr: a.has_heartrate ? a.average_heartrate : undefined,
         maxHr: a.has_heartrate ? a.max_heartrate : undefined,
         cadence: a.average_cadence,
+        elev: a.total_elevation_gain,
       });
     }
     if (list.length < 100) break;
@@ -243,6 +247,35 @@ async function laps(req, url, env) {
   if (!/^\d+$/.test(id)) throw new HttpError(400, 'bad_id');
   const list = await stravaGet(env, pairKey(req), `/activities/${id}/laps`);
   return { laps: list.map((l) => ({ distance: l.distance, moving: l.moving_time, hr: l.average_heartrate })) };
+}
+
+/**
+ * Second-by-second data for one activity, thinned to at most ~900 points so the phone can work out
+ * time in heart-rate zones and how pace, heart rate and cadence held up from the first half to the second.
+ */
+async function streams(req, url, env) {
+  const id = url.searchParams.get('id') || '';
+  if (!/^\d+$/.test(id)) throw new HttpError(400, 'bad_id');
+  let s;
+  try {
+    s = await stravaGet(env, pairKey(req), `/activities/${id}/streams?keys=time,heartrate,cadence,velocity_smooth,moving&key_by_type=true`);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return { streams: null };
+    throw e;
+  }
+  const time = s?.time?.data;
+  if (!Array.isArray(time) || !time.length) return { streams: null };
+  const step = Math.max(1, Math.ceil(time.length / 900));
+  const pick = (arr, f = (x) => x) => (Array.isArray(arr) ? arr.filter((_, i) => i % step === 0).map(f) : undefined);
+  return {
+    streams: {
+      t: pick(time),
+      hr: pick(s.heartrate?.data),
+      cad: pick(s.cadence?.data),
+      v: pick(s.velocity_smooth?.data, (x) => Math.round(x * 100) / 100),
+      m: pick(s.moving?.data, (x) => (x ? 1 : 0)),
+    },
+  };
 }
 
 async function disconnect(req, env) {

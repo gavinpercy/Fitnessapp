@@ -4,6 +4,9 @@ import type { CheckpointTime } from '../types';
 import { fmtPace, parsePace } from '../lib/dates';
 import { MileageChart, ConsistencyGrid, LineChart, LeftRight } from '../components/Charts';
 import { CP_TESTS } from '../components/SessionSheet';
+import { Baseline, FocusGrid, ZoneBar } from '../components/Coach';
+import { CADENCE_TARGET, EASY_KINDS, collectRuns, focusAreas, longRuns, weeklySeries, cadenceHold } from '../lib/coach';
+import { fmtShort, parseISO } from '../lib/dates';
 
 const TIMES: { key: CheckpointTime; label: string }[] = [
   { key: 'start', label: 'Start' },
@@ -19,6 +22,19 @@ export function Progress() {
   const cps = useStore((s) => s.checkpoints);
   const setCp = useStore((s) => s.setCheckpoint);
   const units = useStore((s) => s.settings.units);
+  const settings = useStore((s) => s.settings);
+
+  const focus = useMemo(() => focusAreas(program, logs, settings), [program, logs, settings]);
+  const runs = useMemo(() => collectRuns(program, logs, settings), [program, logs, settings]);
+  const series = useMemo(() => weeklySeries(program, logs, settings), [program, logs, settings]);
+  const zoneWeeks = series
+    .map((w, wi) => {
+      const z = [0, 0, 0, 0, 0];
+      for (const r of runs) if (r.wi === wi && EASY_KINDS.includes(r.kind) && r.an?.zones) r.an.zones.forEach((v, i) => (z[i] += v));
+      return { label: w.label, z, easy: w.easy };
+    })
+    .filter((w) => w.z.some((v) => v > 0));
+  const longs = longRuns(runs).slice(-10);
 
   const weeks = program.weeks.filter((w) => w.num >= 0);
   const totalPlanned = weeks.reduce((a, w) => a + plannedMiles(w), 0);
@@ -76,6 +92,77 @@ export function Progress() {
           <div className="v" style={{ color: 'var(--test)' }}>{cps.z2pace?.w12 || cps.z2pace?.w8 || cps.z2pace?.w4 || cps.z2pace?.start || '–'}</div>
           <div className="k">Latest Z2 pace</div>
         </div>
+      </div>
+
+      <div className="section-title"><h2>Coach’s focus</h2><span className="muted">last 2 weeks</span></div>
+      <FocusGrid items={focus} />
+
+      <details className="disclose card" style={{ marginTop: 10 }}>
+        <summary className="row between">
+          <span style={{ fontWeight: 600 }}>Where you started</span>
+          <span className="faint" style={{ fontSize: 12.5 }}>from Strava</span>
+        </summary>
+        <div style={{ marginTop: 12 }}><Baseline /></div>
+      </details>
+
+      <div className="section-title"><h2>Easy-run heart rate</h2><span className="muted">time in zones</span></div>
+      <div className="card">
+        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>More teal, less amber and orange. Aim for 80%+ of easy-run time at {'≤'}145 bpm.</p>
+        {zoneWeeks.length ? (
+          <>
+            {zoneWeeks.map((w) => (
+              <div key={w.label} className="weekzones">
+                <span className="faint">{w.label}</span>
+                <ZoneBar zones={w.z} compact />
+                <b className="num" style={{ textAlign: 'right', color: (w.easy ?? 0) >= 80 ? 'var(--good)' : (w.easy ?? 0) >= 60 ? 'var(--warn)' : 'var(--bad)' }}>{w.easy ?? '–'}%</b>
+              </div>
+            ))}
+            <div style={{ marginTop: 10 }}><ZoneBar zones={zoneWeeks.reduce((a, w) => a.map((v, i) => v + w.z[i]), [0, 0, 0, 0, 0])} /></div>
+          </>
+        ) : (
+          <p className="faint" style={{ fontSize: 13 }}>Shows up once runs sync from Strava with heart rate.</p>
+        )}
+      </div>
+
+      <div className="section-title"><h2>Cadence</h2><span className="muted">easy runs, weekly avg</span></div>
+      <div className="card">
+        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>Quicker steps = less impact per stride. Started at 165; the band is the {CADENCE_TARGET.lo}–{CADENCE_TARGET.hi} target.</p>
+        <LineChart
+          label="Average easy-run cadence per week"
+          points={series.filter((w) => w.week.num >= -1).map((w) => ({ x: w.label, y: w.cadence }))}
+          color="var(--run)"
+          format={(v) => String(Math.round(v))}
+          unit=" spm"
+          yMin={156}
+          yMax={180}
+          bands={[{ from: CADENCE_TARGET.lo, to: CADENCE_TARGET.hi, color: 'var(--good)' }]}
+        />
+      </div>
+
+      <div className="section-title"><h2>Long-run durability</h2><span className="muted">2nd half vs 1st</span></div>
+      <div className="card">
+        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>Pace:HR drift on each long run. Lower is better — under 5% means you finished as efficiently as you started. The marathon was ~20%.</p>
+        <LineChart
+          label="Pace to heart-rate drift on long runs"
+          points={longs.map((r) => ({ x: fmtShort(parseISO(r.date)), y: r.an!.decoupling }))}
+          color="var(--strength)"
+          format={(v) => `${Math.round(v)}%`}
+          yMin={-5}
+          yMax={20}
+          bands={[
+            { from: -5, to: 5, color: 'var(--good)' },
+            { from: 5, to: 10, color: 'var(--warn)' },
+            { from: 10, to: 20, color: 'var(--bad)' },
+          ]}
+        />
+        {longs.length > 0 && (
+          <div className="legend" style={{ marginTop: 8, marginBottom: 0 }}>
+            {longs.slice(-4).map((r) => {
+              const h = cadenceHold(r.an);
+              return <span key={r.session.id} className="faint">{fmtShort(parseISO(r.date))}: cadence {h === undefined ? '–' : `${h >= 0 ? '+' : ''}${h}`} spm late</span>;
+            })}
+          </div>
+        )}
       </div>
 
       <div className="section-title"><h2>Weekly mileage</h2></div>

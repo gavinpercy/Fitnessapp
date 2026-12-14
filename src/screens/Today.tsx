@@ -7,6 +7,8 @@ import { SessionCard, sessionMeta } from '../components/SessionCard';
 import { Icon, PILLAR_ICON } from '../components/Icon';
 import { Ring } from '../components/common';
 import { StravaToday } from '../components/Strava';
+import { FocusStrip } from '../components/Coach';
+import { focusAreas } from '../lib/coach';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -18,7 +20,7 @@ export function Today() {
   const settings = useStore((s) => s.settings);
   const logs = useStore((s) => s.logs);
   const checkIns = useStore((s) => s.checkIns);
-  const { showPlanWeek, openCheckIn, openSession } = useUI();
+  const { showPlanWeek, openCheckIn, openSession, setTab } = useUI();
   const pos = locate(program, settings);
   const now = today();
 
@@ -154,6 +156,15 @@ export function Today() {
           <Icon name="right" />
         </button>
       )}
+
+      {(() => {
+        const focus = focusAreas(program, logs, settings, now);
+        return focus.some((f) => f.status !== 'none') ? (
+          <div style={{ marginTop: 16 }}>
+            <FocusStrip items={focus} onOpen={() => setTab('progress')} />
+          </div>
+        ) : null;
+      })()}
 
       {nextDay && nextWeekId && (
         <>

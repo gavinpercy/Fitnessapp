@@ -4,6 +4,36 @@ import { useStore } from '../store';
 import { useUI } from '../ui';
 import { parseISO } from './dates';
 import { api, matchActivities, newPairKey, serverUrl, StravaError, z2FromLaps } from './strava';
+import { analyzeStreams } from './coach';
+
+/** Strava allows 100 requests per 15 min; keep each sync well under that. */
+const MAX_ANALYSES = 12;
+
+/** Fetch second-by-second data for synced runs that haven't been analysed yet (newest first). */
+async function analyseRuns(server: string, key: string) {
+  const { program, logs } = useStore.getState();
+  const todo: { id: string; activity: number }[] = [];
+  for (const w of program.weeks)
+    for (const d of w.days)
+      for (const s of d.sessions) {
+        const l = logs[s.id];
+        if (s.run && l?.done && l.strava && !l.run?.an) todo.push({ id: s.id, activity: l.strava.id });
+      }
+  let n = 0;
+  for (const t of todo.reverse().slice(0, MAX_ANALYSES)) {
+    try {
+      const st = await api.streams(server, key, t.activity);
+      const an = st ? analyzeStreams(st) : {};
+      const cur = useStore.getState().logs[t.id];
+      if (!cur?.strava || cur.strava.id !== t.activity) continue;
+      useStore.getState().patchLog(t.id, { run: { ...cur.run, an } });
+      n++;
+    } catch (e) {
+      if (e instanceof StravaError && (e.code === 'rate_limited' || e.code === 'not_connected' || e.code === 'offline')) break;
+    }
+  }
+  return n;
+}
 
 interface Live {
   busy: boolean;
@@ -61,6 +91,7 @@ export async function syncNow(opts: { quiet?: boolean } = {}) {
     }
 
     useStore.getState().applySync({ program: r.program, logs: r.logs, imported: r.imported, checkpoints });
+    await analyseRuns(server, key);
     if (r.runs || r.messages.length) {
       const head = r.runs ? `${r.runs} run${r.runs > 1 ? 's' : ''} synced from Strava` : 'Synced from Strava';
       notify(r.messages.length ? `${head} · ${r.messages[0]}` : head);

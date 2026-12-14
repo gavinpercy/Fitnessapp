@@ -1,6 +1,7 @@
 import type { CheckpointKey, CheckpointTime, Program, Session, SessionLog, Settings } from '../types';
 import { EASY_HR } from '../data/program';
 import { parseISO, fmtPace, DOW } from './dates';
+import type { Streams } from './coach';
 
 // ------------------------------------------------------------------ API client
 
@@ -16,6 +17,7 @@ export interface StravaActivity {
   hr?: number;
   maxHr?: number;
   cadence?: number; // Strava reports running cadence per leg
+  elev?: number; // metres climbed
 }
 
 export interface Lap {
@@ -59,6 +61,8 @@ export const api = {
   status: (server: string, key: string) => call<{ connected: boolean; athlete?: { firstname: string } }>(server, key, '/status'),
   activities: (server: string, key: string, after: number) =>
     call<{ activities: StravaActivity[] }>(server, key, `/activities?after=${after}`).then((r) => r.activities),
+  streams: (server: string, key: string, id: number) =>
+    call<{ streams: Streams | null }>(server, key, `/streams?id=${id}`).then((r) => r.streams),
   laps: (server: string, key: string, id: number) => call<{ laps: Lap[] }>(server, key, `/laps?id=${id}`).then((r) => r.laps),
   disconnect: (server: string, key: string) => call<{ connected: false }>(server, key, '/disconnect', { method: 'POST' }),
 };
@@ -197,6 +201,7 @@ export function matchActivities(
           minutes: fmtSeconds(a.moving),
           avgHr: a.hr ? String(Math.round(a.hr)) : undefined,
           cadence: toSpm(a.cadence) ? String(toSpm(a.cadence)) : undefined,
+          elev: a.elev !== undefined ? String(Math.round(a.elev * 3.28084)) : undefined,
         }),
       };
       if (session.run?.kind === 'z2check' && [4, 8, 12].includes(week.num))

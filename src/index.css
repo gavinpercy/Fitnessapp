@@ -375,3 +375,28 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------- coach */
+.focus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.focus { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--st); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.focus-title { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.focus-st { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--st); }
+.focus-st i { width: 7px; height: 7px; border-radius: 50%; background: var(--st); }
+.focus-v { font-family: var(--display); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.focus-v small { font-size: 13px; color: var(--text-3); font-weight: 600; }
+.focus-t { font-size: 11.5px; color: var(--text-3); line-height: 1.35; }
+.focus-cue { font-size: 12.5px; color: var(--text-2); line-height: 1.4; margin-top: 2px; flex: 1; }
+.focus-base { font-size: 11px; color: var(--text-3); border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; line-height: 1.35; }
+.focus-strip { display: block; width: 100%; text-align: left; border-left: 4px solid var(--st); cursor: pointer; color: inherit; font: inherit; }
+.focus-strip-h { font-weight: 600; font-size: 15.5px; margin-bottom: 2px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.zonebar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px; background: var(--surface-2); }
+.zonebar span { min-width: 3px; }
+.hbar { display: grid; grid-template-columns: 58px 1fr 64px; align-items: center; gap: 8px; font-size: 12.5px; margin-top: 6px; }
+.hbar .track { height: 12px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+.hbar .track span { display: block; height: 100%; border-radius: 6px; }
+.hbar b { text-align: right; font-family: var(--display); }
+.tbl.halves td, .tbl.halves th { text-align: center; padding: 7px 4px; }
+.tbl.halves td:first-child, .tbl.halves th:first-child { text-align: left; }
+.weekzones { display: grid; grid-template-columns: 34px 1fr 38px; align-items: center; gap: 8px; font-size: 12px; margin-top: 6px; }

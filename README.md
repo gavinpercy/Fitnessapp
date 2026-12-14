@@ -67,3 +67,18 @@ One-time setup: in the repo, go to **Settings → Pages → Build and deployment
 
 Colours: run `#EE7044` (ember), strength `#2BB3A3` (teal), mobility `#9B8CF2` (violet) on a deep slate base.
 They were checked for colour-blind separation and contrast.
+
+## Coach's focus (from Strava)
+
+![Coach's focus](docs/coach.png)
+
+Each synced run also pulls Strava's second-by-second heart rate, cadence and speed (one extra request per run). From that the app works out:
+
+| Focus area | Measure | Target | Starting point (Strava, Jun–Dec 2026) |
+|---|---|---|---|
+| Easy means easy | % of easy-run time at ≤145 bpm | ≥80% | Long runs drifting into Z3–Z4 |
+| Cadence | Average of last 5 easy runs | 170–176 spm | 165 spm |
+| Late-run durability | Pace:HR drift, 2nd half vs 1st, on runs of 75 min+ | <5%, cadence within 2 spm | Marathon 2nd half 18% slower, cadence 173 → 156 |
+| Load ramp | Last 7 days vs 4-week average; long run share of week | ≤1.3×, ≤40% | Long run 45–50% of the week |
+
+The logic lives in `src/lib/coach.ts`. The heart-rate zones match your Strava zones.

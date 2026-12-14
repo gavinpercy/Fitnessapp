@@ -145,7 +145,7 @@ export function MorningCheck({ date, todays, week }: { date: string; todays: Ses
         {v.skip && !log[v.skip.id]?.skipped && (
           <button className="btn sm primary" onClick={() => patchLog(v.skip!.id, { skipped: true, done: false })}>Skip today’s run</button>
         )}
-        <button className="btn sm ghost" onClick={() => setDaily(date, { ...check, at: undefined } as DailyCheck)}>
+        <button className="btn sm ghost" onClick={() => useStore.setState((st) => ({ daily: { ...st.daily, [date]: { pain: check.pain } } }))}>
           <Icon name="edit" size={14} /> Redo check
         </button>
       </div>

@@ -68,6 +68,25 @@ One-time setup: in the repo, go to **Settings → Pages → Build and deployment
 Colours: run `#EE7044` (ember), strength `#2BB3A3` (teal), mobility `#9B8CF2` (violet) on a deep slate base.
 They were checked for colour-blind separation and contrast.
 
+## Today: one coach's brief
+
+Today is a single card, read top to bottom:
+
+1. **Today's call**: the 10-second morning check (shins, outer hip, glute med), then *Good to go / Train, but adjust / Rest*, with one-tap Shorten or Skip.
+2. **What's on**: today's sessions; tap to open, tick to mark done.
+3. **One cue + one nudge**: the single most useful tip for today, plus the next thing to do (rate a run, catch up a missed strength day, weekly check-in).
+4. **The week**: miles, strength and mobility bars. Tap to see the whole week.
+
+## Progress: three questions
+
+| Question | Headline number | Detail tab |
+|---|---|---|
+| Am I consistent? | % of planned sessions done (load ramp can pull it down) | Load, weekly mileage, consistency grid, strength coverage |
+| Am I getting fitter? | Pace at 139 bpm vs 12:09 at the start | Easy-HR + cadence, pace-at-139 trend, zones, Zone 2 checks, lifts |
+| Am I more durable? | Longest pain-free run | Pain + late-run drift, long runs & pain, pain by area, left vs right, checkpoints |
+
+Progress opens on whichever question needs you most.
+
 ## Coach's focus (from Strava)
 
 ![Coach's focus](docs/coach.png)

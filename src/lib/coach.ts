@@ -371,3 +371,145 @@ export const STATUS_COLOR: Record<Status, string> = {
   none: 'var(--text-3)',
 };
 export const STATUS_LABEL: Record<Status, string> = { good: 'On track', watch: 'Watch', fix: 'Focus', none: 'No data' };
+
+// ------------------------------------------------------------------ fitness from every easy run
+
+/** Plain easy running: steady effort, so pace vs heart rate is a fair fitness read. */
+const STEADY_EASY: RunKind[] = ['easy', 'long', 'recovery'];
+export const FIT_HR = 139;
+
+/**
+ * Estimated pace at 139 bpm from a run's average pace and heart rate (assumes speed scales with
+ * heart rate over a small range). An estimate — the Zone 2 checks in weeks 4/8/12 confirm it.
+ */
+export const paceAtFitHr = (r: RunRow) => {
+  if (!STEADY_EASY.includes(r.kind) || !r.minutes || !r.miles || !r.hr || r.hr < 120 || r.hr > 155) return undefined;
+  const pace = r.minutes / r.miles;
+  if (pace < 7 || pace > 18) return undefined;
+  return (pace * r.hr) / FIT_HR;
+};
+
+export function fitnessByWeek(program: Program, runs: RunRow[]) {
+  return program.weeks.map((w, wi) => {
+    const v = runs.filter((r) => r.wi === wi).map(paceAtFitHr).filter((x): x is number => x !== undefined);
+    return { label: w.short, week: w, y: v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined };
+  });
+}
+
+// ------------------------------------------------------------------ the three questions
+
+export interface Answer {
+  key: 'consistent' | 'fitter' | 'durable';
+  q: string;
+  value: string;
+  unit?: string;
+  sub: string;
+  status: Status;
+  spark: (number | undefined)[];
+  /** Higher is better for the sparkline? */
+  up: boolean;
+}
+
+const RANK: Record<Status, number> = { fix: 0, watch: 1, good: 2, none: 3 };
+export const worse = (a: Status, b: Status): Status => (RANK[a] <= RANK[b] ? a : b);
+
+export function answers(
+  program: Program,
+  logs: Record<string, SessionLog>,
+  settings: Settings,
+  daily: Record<string, DailyCheck>,
+  z2Start = '12:09',
+  now = today(),
+): Answer[] {
+  const focus = focusAreas(program, logs, settings, now, daily);
+  const f = (k: Focus['key']) => focus.find((x) => x.key === k)!;
+  const runs = collectRuns(program, logs, settings).filter((r) => r.date <= toISO(now));
+  const start = parseISO(settings.startDate);
+  const todayISO = toISO(now);
+
+  // 1. Consistent: planned sessions done so far (today counts once it's ticked).
+  let planned = 0;
+  let done = 0;
+  const weekPct: (number | undefined)[] = [];
+  program.weeks.forEach((w, wi) => {
+    let p = 0;
+    let d = 0;
+    w.days.forEach((day, di) => {
+      const iso = toISO(addDays(start, wi * 7 + di));
+      if (iso > todayISO) return;
+      for (const s of day.sessions) {
+        if (s.optional || !['run', 'strength', 'mobility'].includes(s.pillar)) continue;
+        const isDone = !!logs[s.id]?.done;
+        if (iso === todayISO && !isDone) continue;
+        p++;
+        if (isDone) d++;
+      }
+    });
+    planned += p;
+    done += d;
+    weekPct.push(p ? Math.round((d / p) * 100) : undefined);
+  });
+  const pct = planned ? Math.round((done / planned) * 100) : undefined;
+  const load = f('load');
+  const consStatus: Status = pct === undefined ? 'none' : worse(pct >= 85 ? 'good' : pct >= 70 ? 'watch' : 'fix', load.status === 'none' ? 'good' : load.status);
+
+  // 2. Fitter: estimated pace at 139 bpm, last 2 weeks vs where you started.
+  const base = parsePaceStr(z2Start) ?? 12.15;
+  const recentFit = runs.filter((r) => r.date > toISO(addDays(now, -14))).map(paceAtFitHr).filter((x): x is number => x !== undefined);
+  const fit = recentFit.length ? recentFit.reduce((a, b) => a + b, 0) / recentFit.length : undefined;
+  const delta = fit === undefined ? undefined : (fit - base) * 60; // seconds per mile, negative = faster
+  const cad = f('cadence');
+  const easy = f('easy');
+  const fitStatus: Status = delta === undefined ? 'none' : delta <= 5 ? 'good' : delta <= 20 ? 'watch' : 'fix';
+  const sign = (s: number) => (s < 0 ? '−' : '+');
+  const mmss = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.round(Math.abs(s) % 60)).padStart(2, '0')}`;
+
+  // 3. Durable: pain-free distance, and whether long runs hold together.
+  const pain = f('pain');
+  const dur = f('durability');
+
+  return [
+    {
+      key: 'consistent',
+      q: 'Am I consistent?',
+      value: pct === undefined ? '–' : `${pct}`,
+      unit: pct === undefined ? undefined : '%',
+      sub: pct === undefined ? 'Starts counting from your first planned session.' : `${done} of ${planned} planned sessions so far · load ${load.value}${load.unit ? ` ${load.unit}` : ''}`,
+      status: consStatus,
+      spark: weekPct,
+      up: true,
+    },
+    {
+      key: 'fitter',
+      q: 'Am I getting fitter?',
+      value: delta === undefined ? '–' : `${sign(delta)}${mmss(delta)}`,
+      unit: delta === undefined ? undefined : '/mi',
+      sub:
+        delta === undefined
+          ? 'Needs a few easy runs with heart rate.'
+          : `Pace at ${FIT_HR} bpm vs ${z2Start} at the start${cad.value !== '–' ? ` · cadence ${cad.value}` : ''}${easy.value !== '–' ? ` · ${easy.value}% easy` : ''}`,
+      // Pace leads; cadence or easy-HR problems cap it at "watch" (they're habits, not fitness).
+      status: fitStatus === 'none' ? 'none' : cad.status === 'fix' || easy.status === 'fix' ? worse(fitStatus, 'watch') : fitStatus,
+      spark: fitnessByWeek(program, runs).map((x) => x.y),
+      up: false,
+    },
+    {
+      key: 'durable',
+      q: 'Am I more durable?',
+      value: pain.value,
+      unit: pain.value === '–' ? undefined : 'mi pain-free',
+      sub: pain.value === '–' ? 'Log pain after runs and do the morning check.' : `${pain.cue}${dur.value !== '–' ? ` · long-run drift ${dur.value}%` : ''}`,
+      status: dur.status === 'none' ? pain.status : worse(pain.status, dur.status),
+      spark: program.weeks.map((_, wi) => {
+        const free = runs.filter((r) => r.wi === wi && runPainMax(r.log.run) !== undefined && runPainMax(r.log.run)! <= 2).map((r) => r.miles);
+        return free.length ? Math.max(...free) : undefined;
+      }),
+      up: true,
+    },
+  ];
+}
+
+const parsePaceStr = (s?: string) => {
+  const m = s?.match(/^(\d+):(\d{2})$/);
+  return m ? +m[1] + +m[2] / 60 : undefined;
+};

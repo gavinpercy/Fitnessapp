@@ -438,3 +438,49 @@ button:disabled { opacity: 0.4; cursor: default; }
 .paingrid .pg-wk { text-align: center; color: var(--text-3); }
 .pain.compact { gap: 3px; } .pain.compact button { min-width: 0; padding: 0; }
 .restore-offer { border-left: 4px solid var(--good); margin-bottom: 12px; }
+
+/* ---------- Coach's brief (Today) ---------- */
+.brief { padding: 16px; border-top: 3px solid var(--st); background: linear-gradient(180deg, color-mix(in srgb, var(--st) 9%, var(--surface)) 0, var(--surface) 120px); }
+.brief-h { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; margin-top: 3px; line-height: 1.2; }
+.brief .verdict-lines { margin: 8px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.brief .verdict-lines li + li { margin-top: 3px; }
+.plain-btn { background: none; border: 0; padding: 0; cursor: pointer; }
+.brief-sec { border-top: 1px solid var(--line); margin: 14px -16px 0; padding: 12px 16px 0; }
+.brief-row { display: flex; align-items: center; gap: 10px; }
+.brief-row + .brief-row { margin-top: 8px; }
+.brief-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; background: none; border: 0; padding: 4px 0; text-align: left; color: inherit; }
+.brief-glyph { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.brief-title { display: block; font-weight: 650; font-size: 15.5px; }
+.brief-meta { display: block; font-size: 13px; color: var(--text-3); margin-top: 1px; }
+.brief-row.done .brief-title { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-3); }
+.brief-row.skipped { opacity: 0.55; }
+.brief-cue { display: flex; gap: 10px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--text); font-size: 14px; line-height: 1.45; }
+.brief-cue:disabled { opacity: 1; cursor: default; }
+.brief-cue i { flex: none; width: 3px; border-radius: 3px; background: var(--c); }
+.brief-nudge { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; text-align: left; color: var(--text); font-size: 14px;
+  background: color-mix(in srgb, var(--c) 10%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line)); }
+.brief-week { display: flex; flex-direction: column; gap: 8px; width: calc(100% + 32px); margin: 14px -16px -16px; padding: 12px 16px; border: 0; border-top: 1px solid var(--line); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); text-align: left; color: var(--text); }
+.brief-wk { font-size: 13px; font-weight: 650; }
+.brief-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 13px; white-space: nowrap; }
+.brief-stats > span { display: flex; flex-direction: column; gap: 4px; }
+.brief-stats b { font-weight: 650; }
+.wk-bar { display: block; height: 5px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.wk-bar > span { display: block; height: 100%; border-radius: 5px; }
+.tomorrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 4px 0; font-size: 13.5px; }
+.tomorrow button { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 0; font-weight: 600; }
+.tomorrow button span { color: var(--text-2); }
+
+/* ---------- Progress: three questions ---------- */
+.answers { display: grid; gap: 10px; }
+.answer { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; width: 100%; text-align: left; color: var(--text); padding: 14px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.answer::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--st); }
+.answer.on { border-color: color-mix(in srgb, var(--st) 55%, var(--line)); background: color-mix(in srgb, var(--st) 7%, var(--surface)); }
+.answer .q { font-size: 13px; color: var(--text-3); font-weight: 600; }
+.answer .v { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 8px; }
+.answer .v small { font-size: 13px; font-weight: 500; color: var(--text-3); }
+.answer .sub { grid-column: 1 / -1; font-size: 13px; color: var(--text-2); line-height: 1.4; }
+.answer .pill { font-size: 11.5px; font-weight: 650; padding: 3px 8px; border-radius: 20px; color: var(--st); background: color-mix(in srgb, var(--st) 15%, transparent); white-space: nowrap; }
+.answer .spark { grid-row: 1 / span 2; grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.tab-intro { font-size: 14px; color: var(--text-2); line-height: 1.45; margin: 14px 2px 0; }
+.tabbed .focus.wide { grid-column: auto; }

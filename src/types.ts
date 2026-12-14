@@ -189,4 +189,8 @@ export interface StravaState {
   /** Strava activity id → session id it was logged to, or "-" when it didn't fit the plan. */
   imported: Record<string, string>;
   dismissed?: boolean;
+  /** Last successful cloud backup from this device. */
+  lastBackup?: string;
+  /** Auto-backup is allowed once this device has checked it won't overwrite a fuller backup. */
+  backupReady?: boolean;
 }

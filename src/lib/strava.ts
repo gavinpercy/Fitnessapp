@@ -27,6 +27,14 @@ export interface Lap {
   hr?: number;
 }
 
+export interface BackupMeta {
+  /** "latest" or a yyyy-mm-dd daily snapshot */
+  id: string;
+  savedAt?: string;
+  sessions?: number;
+  bytes?: number;
+}
+
 export class StravaError extends Error {
   code: string;
   constructor(code: string, message?: string) {
@@ -65,6 +73,15 @@ export const api = {
   streams: (server: string, key: string, id: number) =>
     call<{ streams: Streams | null }>(server, key, `/streams?id=${id}`).then((r) => r.streams),
   laps: (server: string, key: string, id: number) => call<{ laps: Lap[] }>(server, key, `/laps?id=${id}`).then((r) => r.laps),
+  saveBackup: (server: string, key: string, data: unknown) =>
+    call<{ saved: boolean; savedAt: string; sessions: number }>(server, key, '/backup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+  listBackups: (server: string, key: string) => call<{ backups: BackupMeta[] }>(server, key, '/backups').then((r) => r.backups),
+  getBackup: (server: string, key: string, id: string) =>
+    call<{ backup: unknown }>(server, key, `/backup?id=${encodeURIComponent(id)}`).then((r) => r.backup),
   disconnect: (server: string, key: string) => call<{ connected: false }>(server, key, '/disconnect', { method: 'POST' }),
 };
 

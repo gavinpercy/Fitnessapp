@@ -104,3 +104,11 @@ The block's main goal is getting long runs past ~10 mi without outer-hip (TFL / 
 - **Long runs** (8 mi+): a 5-min glute med activation checklist plus in-run cues.
 - **Strength**: glute med counts twice a week, on two different days (side plank + leg lift, cable abduction, cued for glute med rather than TFL).
 - **Progress**: the "Pain-free distance" focus, a long-run chart showing where pain began on each run against the 10-mile line, and a weekly pain-by-area grid.
+
+## Cloud backup
+
+When Strava is connected, the app backs itself up through the sync server about 15 s after any change, and again when you leave the app. Backups are stored in the worker's KV under your **Strava athlete ID**, so connecting Strava on a new phone finds them. It keeps `latest` plus one copy per day for 35 days.
+
+- A phone that has never backed up always offers **Restore / Start fresh** before saving, so an empty phone can't overwrite your data.
+- The Strava pair key is never included in a backup.
+- Guide → Backup shows the last save, has a "Back up now" button, and lets you restore any daily copy.

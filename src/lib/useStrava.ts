@@ -168,7 +168,7 @@ export async function disconnect() {
     }
   }
   // A fresh key next time; keep `imported` so old activities aren't logged twice.
-  useStore.getState().setStrava({ key: undefined, connected: false, athlete: undefined });
+  useStore.getState().setStrava({ key: undefined, connected: false, athlete: undefined, backupReady: false });
   notify('Disconnected from Strava');
 }
 

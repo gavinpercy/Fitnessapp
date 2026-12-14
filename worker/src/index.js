@@ -45,6 +45,11 @@ export default {
           return json(await laps(req, url, env), cors);
         case '/streams':
           return json(await streams(req, url, env), cors);
+        case '/backup':
+          if (req.method === 'POST') return json(await saveBackup(req, env), cors);
+          return json(await getBackup(req, url, env), cors);
+        case '/backups':
+          return json(await listBackups(req, env), cors);
         case '/disconnect':
           if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
           return json(await disconnect(req, env), cors);
@@ -276,6 +281,56 @@ async function streams(req, url, env) {
       m: pick(s.moving?.data, (x) => (x ? 1 : 0)),
     },
   };
+}
+
+// ------------------------------------------------------------------ backups
+//
+// The app's data, saved under the Strava athlete (not the phone), so connecting Strava on a new
+// phone brings everything back. "latest" plus one snapshot per day, kept for 35 days.
+
+const MAX_BACKUP = 5 * 1024 * 1024;
+
+async function athleteOf(req, env) {
+  const rec = await env.TOKENS.get(pairKey(req), 'json');
+  if (!rec) throw new HttpError(401, 'not_connected', 'Connect Strava to use cloud backup');
+  if (!rec.athlete?.id) throw new HttpError(409, 'reconnect', 'Connect Strava again to turn on cloud backup');
+  return rec.athlete.id;
+}
+
+async function saveBackup(req, env) {
+  const id = await athleteOf(req, env);
+  const body = await req.text();
+  if (body.length > MAX_BACKUP) throw new HttpError(413, 'too_large', 'Backup is too large');
+  let parsed;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new HttpError(400, 'bad_json');
+  }
+  if (!parsed || parsed.app !== 'durability-block' || !parsed.program) throw new HttpError(400, 'bad_backup');
+  const savedAt = new Date().toISOString();
+  const meta = { savedAt, sessions: Object.values(parsed.logs || {}).filter((l) => l && l.done).length, bytes: body.length };
+  await env.TOKENS.put(`backup:${id}:latest`, body, { metadata: meta });
+  await env.TOKENS.put(`backup:${id}:${savedAt.slice(0, 10)}`, body, { metadata: meta, expirationTtl: 35 * 86400 });
+  return { saved: true, ...meta };
+}
+
+async function listBackups(req, env) {
+  const id = await athleteOf(req, env);
+  const res = await env.TOKENS.list({ prefix: `backup:${id}:` });
+  const items = res.keys
+    .map((k) => ({ id: k.name.split(':').pop(), ...(k.metadata || {}) }))
+    .sort((a, b) => (a.id === 'latest' ? -1 : b.id === 'latest' ? 1 : b.id.localeCompare(a.id)));
+  return { backups: items };
+}
+
+async function getBackup(req, url, env) {
+  const id = await athleteOf(req, env);
+  const which = url.searchParams.get('id') || 'latest';
+  if (which !== 'latest' && !/^\d{4}-\d{2}-\d{2}$/.test(which)) throw new HttpError(400, 'bad_id');
+  const body = await env.TOKENS.get(`backup:${id}:${which}`);
+  if (!body) return { backup: null };
+  return { backup: JSON.parse(body) };
 }
 
 async function disconnect(req, env) {

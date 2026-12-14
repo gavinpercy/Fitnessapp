@@ -383,7 +383,7 @@ export const useStore = create<State>()(
           checkpoints: { z2pace: { start: '12:09' } },
           settings: get().settings,
           // Keep the Strava link, but let past activities be imported again into the fresh plan.
-          strava: { ...get().strava, imported: {}, lastSync: undefined },
+          strava: { ...get().strava, imported: {}, lastSync: undefined, backupReady: false },
         }),
     }),
     {

@@ -5,7 +5,7 @@ import { fmtShort, parseISO, addDays, fmtPace } from '../lib/dates';
 import { Icon } from '../components/Icon';
 import { Segmented } from '../components/common';
 import { ItemEditor } from '../components/ItemEditor';
-import { StravaSettings } from '../components/Strava';
+import { StravaSettings, BackupSettings } from '../components/Strava';
 import type { Item } from '../types';
 
 const ZONES = [
@@ -47,6 +47,9 @@ export function Guide() {
       {/* ---- Strava */}
       <div className="section-title"><h2>Run sync</h2></div>
       <StravaSettings />
+
+      <div className="section-title"><h2>Backup</h2></div>
+      <div className="card"><BackupSettings /></div>
 
       {/* ---- Zones */}
       <div className="section-title"><h2>Heart-rate zones</h2></div>

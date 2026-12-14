@@ -437,3 +437,4 @@ button:disabled { opacity: 0.4; cursor: default; }
 .paingrid .cell { height: 22px; border-radius: 5px; display: grid; place-items: center; font-weight: 700; color: #10141a; font-size: 11px; }
 .paingrid .pg-wk { text-align: center; color: var(--text-3); }
 .pain.compact { gap: 3px; } .pain.compact button { min-width: 0; padding: 0; }
+.restore-offer { border-left: 4px solid var(--good); margin-bottom: 12px; }

@@ -1,3 +1,4 @@
+import { useAutoBackup } from './lib/backup';
 import { useUI, type Tab } from './ui';
 import { Today } from './screens/Today';
 import { Plan } from './screens/Plan';
@@ -18,6 +19,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 export default function App() {
   const { tab, setTab, toast } = useUI();
   useStravaAutoSync();
+  useAutoBackup();
   return (
     <>
       <main className="app">

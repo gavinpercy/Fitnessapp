@@ -1,3 +1,6 @@
+import { backupNow, declineRestore, restore, useBackupLive } from '../lib/backup';
+import { api, type BackupMeta } from '../lib/strava';
+import { fmtShort, parseISO } from '../lib/dates';
 import { useState } from 'react';
 import { useStore } from '../store';
 import { serverUrl, builtInServer } from '../lib/strava';
@@ -45,6 +48,24 @@ function Connecting() {
 }
 
 /** Today: a compact status pill once connected; a friendly prompt before. */
+/** Shown when the cloud holds more than this phone: restore instead of starting over. */
+export function RestoreOffer() {
+  const offer = useBackupLive((s) => s.offer);
+  if (!offer) return null;
+  return (
+    <div className="card restore-offer">
+      <div style={{ fontWeight: 650 }}>Found your backup</div>
+      <p className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>
+        {offer.sessions} sessions logged, saved {offer.savedAt ? ago(offer.savedAt) : 'earlier'}. Restore it to this phone?
+      </p>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        <button className="btn sm primary" onClick={() => void restore('latest')}>Restore</button>
+        <button className="btn sm ghost" onClick={() => { if (confirm('Start fresh? Your cloud backup will be replaced by this phone’s data (daily copies from earlier days are kept for 35 days).')) declineRestore(); }}>Start fresh</button>
+      </div>
+    </div>
+  );
+}
+
 export function StravaToday() {
   const settings = useStore((s) => s.settings);
   const strava = useStore((s) => s.strava);
@@ -54,11 +75,14 @@ export function StravaToday() {
 
   if (strava.connected)
     return (
+      <>
+      <RestoreOffer />
       <button className="strava-pill" onClick={() => syncNow()} disabled={busy} aria-label="Sync with Strava now">
         <StravaMark size={15} />
         <span>{busy ? 'Syncing…' : error ? 'Sync issue · tap to retry' : `Synced ${ago(strava.lastSync)}`}</span>
         <span className={busy ? 'spin' : ''} style={{ display: 'grid' }}><Icon name="reset" size={14} /></span>
       </button>
+      </>
     );
 
   if (connecting) return <div style={{ marginBottom: 12 }}><Connecting /></div>;
@@ -183,6 +207,57 @@ export function FromStrava({ id, name }: { id: number; name: string }) {
       <a href={`https://www.strava.com/activities/${id}`} target="_blank" rel="noreferrer" style={{ color: STRAVA_ORANGE, fontWeight: 700, whiteSpace: 'nowrap', textDecoration: 'none' }}>
         View on Strava
       </a>
+    </div>
+  );
+}
+
+/** Guide → Settings: cloud backup status, back up now, and restore from a daily copy. */
+export function BackupSettings() {
+  const strava = useStore((s) => s.strava);
+  const settings = useStore((s) => s.settings);
+  const { saving, error } = useBackupLive();
+  const [list, setList] = useState<BackupMeta[]>();
+  if (!serverUrl(settings)) return null;
+  if (!strava.connected)
+    return <p className="faint" style={{ fontSize: 13 }}>Connect Strava to turn on automatic cloud backup. It’s saved to your Strava account, so a new phone gets everything back.</p>;
+  const load = async () => {
+    try {
+      setList(await api.listBackups(serverUrl(settings), strava.key!));
+    } catch {
+      setList([]);
+    }
+  };
+  return (
+    <div className="stack">
+      <div className="row between">
+        <div>
+          <div style={{ fontWeight: 600 }}>
+            <span style={{ color: error ? 'var(--warn)' : 'var(--good)' }}>●</span> Cloud backup {strava.backupReady ? 'on' : 'checking…'}
+          </div>
+          <div className="faint" style={{ fontSize: 12.5 }}>
+            {error ? error : strava.lastBackup ? `Last saved ${ago(strava.lastBackup)} · automatic after every change` : 'Saves automatically after every change'}
+          </div>
+        </div>
+        <button className="btn sm" disabled={saving || !strava.backupReady} onClick={() => void backupNow()}>{saving ? 'Saving…' : 'Back up now'}</button>
+      </div>
+      {!list ? (
+        <button className="btn sm ghost" onClick={() => void load()}>Restore from a backup…</button>
+      ) : list.length === 0 ? (
+        <p className="faint" style={{ fontSize: 13 }}>No backups yet.</p>
+      ) : (
+        <div>
+          <div className="faint" style={{ fontSize: 12, marginBottom: 4 }}>Latest plus a copy per day, kept 35 days</div>
+          {list.map((b) => (
+            <div key={b.id} className="row between sv-ex">
+              <span>
+                {b.id === 'latest' ? 'Latest' : fmtShort(parseISO(b.id))}
+                <span className="faint"> · {b.sessions ?? 0} sessions{b.savedAt ? ` · ${new Date(b.savedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}</span>
+              </span>
+              <button className="btn sm ghost" onClick={() => { if (confirm('Replace what is on this phone with this backup?')) void restore(b.id); }}>Restore</button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

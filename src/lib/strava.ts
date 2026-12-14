@@ -1,5 +1,6 @@
 import type { CheckpointKey, CheckpointTime, Program, Session, SessionLog, Settings } from '../types';
-import { EASY_HR } from '../data/program';
+import { EASY_HR, retopWeek } from '../data/program';
+import { workoutFromName } from '../data/stravaStrength';
 import { parseISO, fmtPace, DOW } from './dates';
 import type { Streams } from './coach';
 
@@ -130,6 +131,7 @@ export function matchActivities(
   const z2: SyncResult['z2'] = [];
   const messages: string[] = [];
   let runs = 0;
+  const touched = new Set<number>();
 
   const linked = (s: Session) => !!nextLogs[s.id]?.strava;
   const sorted = [...activities].sort((a, b) => a.start.localeCompare(b.start));
@@ -211,16 +213,60 @@ export function matchActivities(
       continue;
     }
 
+    if (LIFTS.has(a.sport)) {
+      // Strength: that day's strength session, or the nearest unlogged one this week (moved to today).
+      const named = workoutFromName(a.name);
+      let pick: { s: Session; d: number } | undefined;
+      let best = Infinity;
+      week.days.forEach((d, di) => {
+        const gap = Math.abs(di - day);
+        if (gap > 3) return;
+        for (const s of d.sessions) {
+          if (s.pillar !== 'strength' || linked(s) || nextLogs[s.id]?.skipped || (gap > 0 && nextLogs[s.id]?.done)) continue;
+          // Prefer the day that planned this very workout, then the closest day.
+          const score = gap + (named && s.strava && s.strava.workout !== named.key ? 3 : 0);
+          if (score < best) {
+            best = score;
+            pick = { s, d: di };
+          }
+        }
+      });
+      if (!pick) {
+        done[a.id] = '-';
+        continue;
+      }
+      let session = pick.s;
+      const wo = named;
+      if (session.strava && wo && wo.key !== session.strava.workout) {
+        session = { ...session, title: wo.name, subtitle: wo.focus, strava: { workout: wo.key }, edited: true };
+        messages.push(`Strength logged as ${wo.name}`);
+      }
+      week.days[pick.d].sessions = week.days[pick.d].sessions.filter((x) => x.id !== pick!.s.id);
+      week.days[day].sessions = [...week.days[day].sessions.filter((x) => x.pillar !== 'rest' || pick!.d === day), session];
+      if (pick.d !== day) messages.push(`${DOW[pick.d]}'s strength moved to ${DOW[day]}, when you did it`);
+      touched.add(wi);
+      nextLogs[session.id] = {
+        ...nextLogs[session.id],
+        done: true,
+        skipped: false,
+        at: nextLogs[session.id]?.at ?? a.start,
+        strava: { ...stamp, mins: Math.round(a.moving / 60), hr: a.hr ? Math.round(a.hr) : undefined },
+      };
+      done[a.id] = session.id;
+      continue;
+    }
+
     // Cross-training: only tick off something already planned that day.
-    const want = RIDES.has(a.sport) ? 'spin' : WALKS.has(a.sport) ? 'walk' : LIFTS.has(a.sport) ? 'strength' : undefined;
-    const match = want
-      ? week.days[day].sessions.find((s) => !linked(s) && !nextLogs[s.id]?.done && (want === 'strength' ? s.pillar === 'strength' : s.key === want))
-      : undefined;
+    const want = RIDES.has(a.sport) ? 'spin' : WALKS.has(a.sport) ? 'walk' : undefined;
+    const match = want ? week.days[day].sessions.find((s) => !linked(s) && !nextLogs[s.id]?.done && s.key === want) : undefined;
     if (match) {
       nextLogs[match.id] = { ...nextLogs[match.id], done: true, skipped: false, at: nextLogs[match.id]?.at ?? a.start, strava: stamp };
       done[a.id] = match.id;
     } else done[a.id] = '-';
   }
+
+  // A strength day that changed workout (or got done) shifts what the week's other days need.
+  for (const wi of touched) weeks[wi] = retopWeek(weeks[wi], nextLogs);
 
   return { program: { ...program, weeks }, logs: nextLogs, imported: done, z2, messages, runs };
 }

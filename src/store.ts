@@ -12,7 +12,9 @@ import type {
   StravaState,
   Week,
 } from './types';
-import { buildProgram, buildWeek, newId, EASY_HR } from './data/program';
+import { buildProgram, buildWeek, convertStrength, newId, retopWeek, EASY_HR } from './data/program';
+import { workoutByKey } from './data/stravaStrength';
+import { locate } from './lib/plan';
 import { ADD_TEMPLATES } from './data/library';
 import { addDays, parseISO, toISO } from './lib/dates';
 
@@ -50,6 +52,9 @@ interface State {
   repeatMileage: (weekId: string) => void;
   skipHops: (weekId: string) => void;
   resetWeek: (weekId: string) => void;
+  /** Pick which Strava workout a strength day is; top-ups across the week are re-worked. */
+  setStravaWorkout: (weekId: string, sessionId: string, workout: string) => void;
+  setStrengthMode: (mode: 'strava' | 'plan') => void;
 
   // settings
   setSettings: (p: Partial<Settings>) => void;
@@ -58,7 +63,12 @@ interface State {
   resetAll: () => void;
 }
 
-const DEFAULT_SETTINGS: Settings = { startDate: '2026-12-07', units: 'lb', easyPace: 12 };
+const DEFAULT_SETTINGS: Settings = { startDate: '2026-12-07', units: 'lb', easyPace: 12, strengthMode: 'strava' };
+
+const currentWeekIdx = (program: Program, settings: Settings) => {
+  const pos = locate(program, settings);
+  return pos.kind === 'in' ? pos.weekIdx : pos.kind === 'before' ? 0 : program.weeks.length;
+};
 
 const mapWeek = (p: Program, weekId: string, fn: (w: Week) => Week): Program => ({
   ...p,
@@ -314,8 +324,28 @@ export const useStore = create<State>()(
         set((st) => {
           const w = st.program.weeks.find((x) => x.id === weekId);
           if (!w) return st;
-          return { program: mapWeek(st.program, weekId, () => buildWeek(w.num)) };
+          return { program: mapWeek(st.program, weekId, () => buildWeek(w.num, st.settings.strengthMode ?? 'strava')) };
         }),
+
+      setStravaWorkout: (weekId, sessionId, workout) =>
+        set((st) => {
+          const wo = workoutByKey(workout);
+          if (!wo) return st;
+          return {
+            program: mapWeek(st.program, weekId, (w) =>
+              retopWeek(
+                mapSession(w, sessionId, (s) => ({ ...s, title: wo.name, subtitle: wo.focus, minutes: 45, strava: { workout: wo.key }, edited: true })),
+                st.logs,
+              ),
+            ),
+          };
+        }),
+
+      setStrengthMode: (mode) =>
+        set((st) => ({
+          settings: { ...st.settings, strengthMode: mode },
+          program: convertStrength(st.program, mode, currentWeekIdx(st.program, st.settings), st.logs),
+        })),
 
       setSettings: (p) => set((st) => ({ settings: { ...st.settings, ...p } })),
 
@@ -339,7 +369,7 @@ export const useStore = create<State>()(
 
       resetAll: () =>
         set({
-          program: buildProgram(),
+          program: buildProgram(get().settings.strengthMode ?? 'strava'),
           logs: {},
           checkIns: {},
           checkpoints: { z2pace: { start: '12:09' } },
@@ -350,7 +380,16 @@ export const useStore = create<State>()(
     }),
     {
       name: 'durability-block',
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) => {
+        const st = persisted as Pick<State, 'program' | 'logs' | 'settings'>;
+        if (version < 2 && st?.program?.weeks) {
+          // Strength days move to Strava's Strength for Running workouts from this week on.
+          st.settings = { ...DEFAULT_SETTINGS, ...st.settings, strengthMode: 'strava' };
+          st.program = convertStrength(st.program, 'strava', currentWeekIdx(st.program, st.settings), st.logs ?? {});
+        }
+        return st as unknown as State;
+      },
       partialize: (s) => ({
         program: s.program,
         logs: s.logs,

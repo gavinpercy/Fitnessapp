@@ -1,4 +1,5 @@
 import { HalfCompare, ZoneBar } from './Coach';
+import { StravaWorkoutCard } from './StravaStrength';
 import { useState } from 'react';
 import type { CheckpointKey, Item, Session, SessionLog, SetLog, Week } from '../types';
 import { useStore, lastSetsFor } from '../store';
@@ -376,9 +377,17 @@ function StrengthPanel({ session, week, log, patch, onEditItem }: { session: Ses
     patch({ sets: { ...sets, [it.id]: rows } });
   };
 
+  const sv = !!session.strava;
   return (
     <div className="stack">
-      {(phase.rir || week.num === 0) && (
+      {sv && <StravaWorkoutCard session={session} week={week} log={log} />}
+      {sv && (hops.length > 0 || lifts.length > 0) && (
+        <div className="section-title" style={{ marginTop: 18 }}>
+          <h2>Top-up · ~10 min</h2>
+          <span className="faint" style={{ fontSize: 12.5 }}>fills this week’s gaps</span>
+        </div>
+      )}
+      {!sv && (phase.rir || week.num === 0) && (
         <div className="callout info">
           <span className="ic"><Icon name="flame" /></span>
           <span>
@@ -397,7 +406,7 @@ function StrengthPanel({ session, week, log, patch, onEditItem }: { session: Ses
       {hops.length > 0 && (
         <>
           <div className="section-title" style={{ marginTop: 8 }}>
-            <h2>Hops first · 5 min</h2>
+            <h2>{sv ? 'Hops' : 'Hops first · 5 min'}</h2>
             <span className="faint" style={{ fontSize: 12.5 }}>Only if shins are 0–2/10</span>
           </div>
           {hops.map((it) => (
@@ -406,7 +415,7 @@ function StrengthPanel({ session, week, log, patch, onEditItem }: { session: Ses
         </>
       )}
 
-      <div className="section-title"><h2>Lifts</h2><span className="faint" style={{ fontSize: 12.5 }}>{units}</span></div>
+      {(!sv || lifts.length > 0) && <div className="section-title"><h2>{sv ? 'Strength top-up' : 'Lifts'}</h2><span className="faint" style={{ fontSize: 12.5 }}>{units}</span></div>}
       {lifts.map((it, idx) => {
         const last = lastSetsFor(program, logs, it.key, session.id);
         const top = topReps(it.reps);

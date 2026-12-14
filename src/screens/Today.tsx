@@ -20,6 +20,7 @@ export function Today() {
   const settings = useStore((s) => s.settings);
   const logs = useStore((s) => s.logs);
   const checkIns = useStore((s) => s.checkIns);
+  const moveSession = useStore((s) => s.moveSession);
   const { showPlanWeek, openCheckIn, openSession, setTab } = useUI();
   const pos = locate(program, settings);
   const now = today();
@@ -156,6 +157,28 @@ export function Today() {
           <Icon name="right" />
         </button>
       )}
+
+      {(() => {
+        // Missed a strength day earlier this week? Offer to do it today (not the day before the long run).
+        if (todays.some((s) => s.pillar === 'strength')) return null;
+        const longTomorrow = week.days[pos.day + 1]?.sessions.some((s) => s.run?.kind === 'long');
+        if (longTomorrow) return null;
+        const missed = week.days.slice(0, pos.day).flatMap((d) => d.sessions).find((s) => s.pillar === 'strength' && !logs[s.id]?.done && !logs[s.id]?.skipped);
+        if (!missed) return null;
+        return (
+          <div className="card makeup" style={{ marginTop: 16 }}>
+            <div className="eyebrow" style={{ color: 'var(--strength)' }}>Strength catch-up</div>
+            <div style={{ fontWeight: 600, fontSize: 15.5, marginTop: 4 }}>{missed.title} hasn’t happened yet</div>
+            <p className="muted" style={{ fontSize: 13.5, marginTop: 2 }}>
+              {counts.strength[0]}/{counts.strength[1]} strength done this week. Today works — it’s not the day before your long run.
+            </p>
+            <div className="row" style={{ gap: 8, marginTop: 10 }}>
+              <button className="btn sm primary" onClick={() => moveSession(week.id, missed.id, week.id, pos.day)}>Move to today</button>
+              <button className="btn sm ghost" onClick={() => openSession(week.id, missed.id)}>Open</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {(() => {
         const focus = focusAreas(program, logs, settings, now);

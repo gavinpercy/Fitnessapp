@@ -7,6 +7,8 @@ import { CP_TESTS } from '../components/SessionSheet';
 import { Baseline, FocusGrid, ZoneBar } from '../components/Coach';
 import { CADENCE_TARGET, EASY_KINDS, collectRuns, focusAreas, longRuns, weeklySeries, cadenceHold } from '../lib/coach';
 import { fmtShort, parseISO } from '../lib/dates';
+import { TARGETS, WEEKLY_NEED, type Target } from '../data/stravaStrength';
+import { sessionTargets } from '../data/program';
 
 const TIMES: { key: CheckpointTime; label: string }[] = [
   { key: 'start', label: 'Start' },
@@ -35,6 +37,14 @@ export function Progress() {
     })
     .filter((w) => w.z.some((v) => v > 0));
   const longs = longRuns(runs).slice(-10);
+  const coverage = (w: (typeof program.weeks)[number], t: Target): [number, number] | undefined => {
+    const need = t === 'plyo' && w.num <= 0 ? 0 : WEEKLY_NEED[t];
+    const planned = w.days.some((d) => d.sessions.some((s) => s.pillar === 'strength'));
+    if (!planned || !need) return undefined;
+    let n = 0;
+    for (const d of w.days) for (const s of d.sessions) if (s.pillar === 'strength' && logs[s.id]?.done && sessionTargets(s).includes(t)) n++;
+    return [Math.min(n, need), need];
+  };
 
   const weeks = program.weeks.filter((w) => w.num >= 0);
   const totalPlanned = weeks.reduce((a, w) => a + plannedMiles(w), 0);
@@ -184,6 +194,15 @@ export function Progress() {
             color: `var(--${p})`,
             values: weeks.map((w) => pillarCounts(w, logs)[p]),
           }))}
+        />
+      </div>
+
+      <div className="section-title"><h2>Strength coverage</h2><span className="muted">what your legs trained</span></div>
+      <div className="card">
+        <p className="faint" style={{ fontSize: 12.5, marginBottom: 8 }}>Filled = trained that week (Strava workouts + top-ups). Calves count twice: they matter most for shins.</p>
+        <ConsistencyGrid
+          weeks={weeks.map((w) => w.short)}
+          rows={TARGETS.map((t) => ({ label: t.label.split(' ')[0].replace('Posterior', 'Hinge').replace('Single-leg', '1-leg'), color: 'var(--strength)', values: weeks.map((w) => coverage(w, t.key)) }))}
         />
       </div>
 

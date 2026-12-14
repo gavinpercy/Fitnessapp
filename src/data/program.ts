@@ -1,4 +1,5 @@
 import type { Item, Phase, Program, Session, Week, RunKind, CheckpointTime } from '../types';
+import { DEFAULT_PAIR, TARGETS, WEEKLY_NEED, workoutByKey, type Target } from './stravaStrength';
 
 /**
  * The Post-Marathon Durability Block, encoded from the PDF.
@@ -298,6 +299,114 @@ const run = (
   items: [],
 });
 
+export type StrengthMode = 'strava' | 'plan';
+
+const strengthSlot = (weekId: string, day: number, which: 'A' | 'B', week: number, mode: StrengthMode, light = false): Session =>
+  mode === 'strava' ? stravaStrength(weekId, day, which, DEFAULT_PAIR(week)[which === 'A' ? 0 : 1]) : strength(weekId, day, which, week, light);
+
+/** A strength day done as one of Strava's guided workouts. Top-up items are added by retopWeek. */
+export const stravaStrength = (weekId: string, day: number, which: 'A' | 'B', workout: string): Session => {
+  const w = workoutByKey(workout)!;
+  return {
+    id: `${weekId}-d${day}-str${which}`,
+    key: `strength-${which}`,
+    pillar: 'strength',
+    title: w.name,
+    subtitle: w.focus,
+    minutes: 45,
+    strava: { workout: w.key },
+    items: [],
+  };
+};
+
+/** Which durability targets a plan exercise trains. */
+const ITEM_TARGET: Record<string, Target> = {
+  'calf-standing': 'calf',
+  'calf-seated': 'calf',
+  'calf-lower': 'calf',
+  'tib-raise': 'shin',
+  'cable-abd': 'hipStab',
+  copenhagen: 'hipStab',
+  rdl: 'hinge',
+  'hip-thrust': 'hinge',
+  'sl-hip-thrust': 'hinge',
+  'sl-rdl': 'hinge',
+  bss: 'singleLeg',
+  'step-up': 'singleLeg',
+  pallof: 'core',
+};
+const itemTarget = (key: string): Target | undefined => ITEM_TARGET[key] ?? (key.startsWith('hop-') ? 'plyo' : undefined);
+
+/** Targets one session trains (each counted once per session). */
+export const sessionTargets = (s: Session): Target[] => {
+  const t = new Set<Target>(workoutByKey(s.strava?.workout)?.covers ?? []);
+  for (const i of s.items) {
+    const x = itemTarget(i.key);
+    if (x) t.add(x);
+  }
+  return [...t];
+};
+
+/** Short top-up drill per missing target, taken from the plan's own progressions. */
+const TOPUP: Record<Target, string[]> = {
+  calf: ['calf-lower', 'calf-standing'],
+  shin: ['tib-raise'],
+  plyo: [],
+  hipStab: ['cable-abd'],
+  hinge: ['sl-rdl'],
+  singleLeg: ['bss'],
+  core: ['pallof'],
+};
+const LOWER: Target[] = ['calf', 'shin', 'plyo'];
+
+/**
+ * Re-works the automatic top-ups for a week's Strava strength days so that, together, the week
+ * hits every durability target. Done and skipped sessions are left alone.
+ */
+export function retopWeek(week: Week, logs: Record<string, { done?: boolean; skipped?: boolean }> = {}): Week {
+  const all = week.days.flatMap((d) => d.sessions).filter((s) => s.pillar === 'strength');
+  const editable = all.filter((s) => s.strava && !logs[s.id]?.done && !logs[s.id]?.skipped);
+  if (!editable.length) return week;
+  const count: Record<Target, number> = { calf: 0, shin: 0, plyo: 0, hipStab: 0, hinge: 0, singleLeg: 0, core: 0 };
+  for (const s of all) {
+    if (logs[s.id]?.skipped) continue;
+    const fixed = { ...s, items: editable.includes(s) ? s.items.filter((i) => !i.auto) : s.items };
+    for (const t of sessionTargets(fixed)) count[t]++;
+  }
+  const need = { ...WEEKLY_NEED, plyo: week.num <= 0 ? 0 : 1 };
+  const plan = new Map<string, Item[]>(editable.map((s) => [s.id, []]));
+  const lowerSlot = editable.find((s) => s.id.endsWith('strA')) ?? editable[0];
+  const hipSlot = editable.find((s) => s.id.endsWith('strB')) ?? editable[editable.length - 1];
+  for (const t of TARGETS.map((x) => x.key)) {
+    const missing = need[t] - count[t];
+    if (missing <= 0) continue;
+    // Prefer the usual slot for this kind of work, but spread a target across days when possible.
+    const order = LOWER.includes(t) ? [lowerSlot, hipSlot] : [hipSlot, lowerSlot];
+    const slot = order.find((x) => !sessionTargets({ ...x, items: [] }).includes(t)) ?? order[0];
+    const items =
+      t === 'plyo'
+        ? hops(week.num)
+        : lifts(
+            [...STRENGTH_A, ...STRENGTH_B].filter((d) => TOPUP[t].slice(0, missing).includes(d.key)),
+            week.num,
+            { light: week.num <= 0 },
+          );
+    plan.get(slot.id)!.push(...items.map((i) => ({ ...i, id: `${slot.id}-${i.key}`, auto: true })));
+  }
+  return {
+    ...week,
+    days: week.days.map((d) => ({
+      sessions: d.sessions.map((s) => {
+        const add = plan.get(s.id);
+        if (!add) return s;
+        const kept = s.items.filter((i) => !i.auto);
+        // Hops first, then the rest, keeping anything you added by hand.
+        return { ...s, items: [...add.filter((i) => i.block === 'hops'), ...kept, ...add.filter((i) => i.block !== 'hops')] };
+      }),
+    })),
+  };
+}
+
 const strength = (weekId: string, day: number, which: 'A' | 'B', week: number, light = false): Session => ({
   id: `${weekId}-d${day}-str${which}`,
   key: `strength-${which}`,
@@ -358,7 +467,7 @@ const focusOf = (n: number): string => {
   return 'Steady blocks on Wednesday, heavy lifting.';
 };
 
-export function buildWeek(n: number): Week {
+export function buildWeek(n: number, mode: StrengthMode = 'strava'): Week {
   const id = n === -1 ? 'r1' : n === 0 ? 'r2' : `w${n}`;
   const phase = phaseOf(n);
   const lighter = n === 4 || n === 8 || n === 12;
@@ -397,16 +506,16 @@ export function buildWeek(n: number): Week {
         });
     }
   } else if (n === 0) {
-    days[0].push(strength(id, 0, 'A', 0, true));
+    days[0].push(strengthSlot(id, 0, 'A', 0, mode, true));
     days[1].push(run(id, 1, 3, 'recovery', 'Easy 3 mi', undefined, RECOVERY_HR), mobility(id, 1, 1));
     days[2].push(testSession(id, 2, 'start'));
-    days[3].push(run(id, 3, 3, 'recovery', 'Easy 3 mi', undefined, RECOVERY_HR), strength(id, 3, 'B', 0, true), mobility(id, 3, 2));
+    days[3].push(run(id, 3, 3, 'recovery', 'Easy 3 mi', undefined, RECOVERY_HR), strengthSlot(id, 3, 'B', 0, mode, true), mobility(id, 3, 2));
     days[4].push(rest(id, 4));
     days[5].push(run(id, 5, 4, 'recovery', 'Easy 4 mi', undefined, RECOVERY_HR));
     days[6].push(mobility(id, 6, 3));
   } else {
     const t = RUN_TABLE[n];
-    days[0].push(run(id, 0, t.mon, 'easy', `Easy ${t.mon} mi`), strength(id, 0, 'A', n));
+    days[0].push(run(id, 0, t.mon, 'easy', `Easy ${t.mon} mi`), strengthSlot(id, 0, 'A', n, mode));
     days[1].push(mobility(id, 1, 1));
     if (lighter) days[1].push(testSession(id, 1, `w${n}` as CheckpointTime));
     if (n >= 5)
@@ -421,7 +530,7 @@ export function buildWeek(n: number): Week {
         items: [],
       });
     days[2].push(run(id, 2, t.wed, t.wedKind, `${RUN_KIND_INFO[t.wedKind].label} · ${t.wed} mi`, t.wedWorkout));
-    days[3].push(strength(id, 3, 'B', n), mobility(id, 3, 2));
+    days[3].push(strengthSlot(id, 3, 'B', n, mode), mobility(id, 3, 2));
     days[4].push(rest(id, 4));
     days[5].push(run(id, 5, t.sat, 'long', `Long run ${t.sat} mi`));
     days[6].push(
@@ -434,7 +543,7 @@ export function buildWeek(n: number): Week {
   for (const day of days)
     for (const s of day) s.items = s.items.map((it) => ({ ...it, id: `${s.id}-${it.key}` }));
 
-  return {
+  const week: Week = {
     id,
     num: n,
     label: n === -1 ? 'Recovery week 1' : n === 0 ? 'Recovery week 2' : `Week ${n}`,
@@ -445,12 +554,43 @@ export function buildWeek(n: number): Week {
     rir: PHASE_INFO[phase].rir,
     days: days.map((sessions) => ({ sessions })),
   };
+  return mode === 'strava' ? retopWeek(week) : week;
 }
 
 export const WEEK_NUMS = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-export function buildProgram(): Program {
-  return { weeks: WEEK_NUMS.map(buildWeek), preRun: preRunRoutine().map((it) => ({ ...it, id: it.key })) };
+export function buildProgram(mode: StrengthMode = 'strava'): Program {
+  return { weeks: WEEK_NUMS.map((n) => buildWeek(n, mode)), preRun: preRunRoutine().map((it) => ({ ...it, id: it.key })) };
 }
 
 export const newId = uid;
+
+/**
+ * Switch strength days between Strava workouts and the plan's Strength A/B, from week index
+ * `fromIdx` on. Logged sessions and their positions (if you moved them) are kept.
+ */
+export function convertStrength(
+  program: Program,
+  mode: StrengthMode,
+  fromIdx: number,
+  logs: Record<string, { done?: boolean; skipped?: boolean }>,
+): Program {
+  return {
+    ...program,
+    weeks: program.weeks.map((w, wi) => {
+      if (wi < fromIdx) return w;
+      const fresh = buildWeek(w.num, mode).days.flatMap((d) => d.sessions);
+      const next: Week = {
+        ...w,
+        days: w.days.map((d) => ({
+          sessions: d.sessions.map((s) => {
+            if (s.pillar !== 'strength' || logs[s.id]?.done || logs[s.id]?.skipped) return s;
+            const f = fresh.find((x) => x.id === s.id);
+            return f ? { ...f, items: mode === 'strava' ? [] : f.items } : s;
+          }),
+        })),
+      };
+      return mode === 'strava' ? retopWeek(next, logs) : next;
+    }),
+  };
+}

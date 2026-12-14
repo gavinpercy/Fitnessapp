@@ -10,6 +10,10 @@ export const sessionMeta = (s: Session) => {
     if (!s.title.includes(`${s.run.miles} mi`)) bits.push(`${s.run.miles} mi`);
     if (s.run.workout && !s.title.includes(s.run.workout)) bits.push(s.run.workout);
     bits.push(s.run.kind === 'z2check' ? '137–141 bpm' : s.run.kind === 'recovery' ? '120–140 bpm' : '125–145 bpm');
+  } else if (s.strava) {
+    bits.push('In Strava · 45 min');
+    if (s.items.length) bits.push(`+${s.items.length} top-up`);
+    return bits.join(' · ');
   } else if (s.minutes && !s.subtitle?.includes('min')) bits.push(fmtMinutes(s.minutes));
   if (s.items.length) bits.push(`${s.items.length} ${s.pillar === 'strength' ? 'exercises' : 'moves'}`);
   if (!s.run && s.subtitle) bits.push(s.subtitle);

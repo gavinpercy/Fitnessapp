@@ -25,6 +25,8 @@ export interface Item {
   /** Hops block items sit at the start of strength sessions. */
   block?: 'hops' | 'main';
   tracksWeight?: boolean;
+  /** Added automatically to cover what this week's Strava workouts miss. */
+  auto?: boolean;
 }
 
 export interface RunTarget {
@@ -49,6 +51,8 @@ export interface Session {
   /** Checkpoint timepoint linked to a test session. */
   checkpoint?: CheckpointTime;
   edited?: boolean;
+  /** Strength session done as a Strava "Strength for Running" workout. */
+  strava?: { workout: string };
 }
 
 export interface Day {
@@ -121,7 +125,7 @@ export interface SessionLog {
   checks?: Record<string, boolean>;
   notes?: string;
   /** Set when the session was filled in from a Strava activity. */
-  strava?: { id: number; name: string; at: string };
+  strava?: { id: number; name: string; at: string; mins?: number; hr?: number };
 }
 
 export interface CheckIn {
@@ -151,6 +155,8 @@ export interface Settings {
   easyPace: number; // min per mile, for time estimates
   /** Strava sync server URL; overrides the one built into the app. */
   stravaUrl?: string;
+  /** 'strava': strength days are Strava Strength for Running workouts + top-ups. 'plan': the PDF's Strength A/B. */
+  strengthMode?: 'strava' | 'plan';
 }
 
 export interface StravaState {

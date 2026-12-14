@@ -145,6 +145,20 @@ export function Guide() {
       <div className="section-title"><h2>Settings</h2></div>
       <div className="card stack">
         <div className="field">
+          <label>Strength days</label>
+          <Segmented
+            value={settings.strengthMode ?? 'strava'}
+            onChange={(m) => {
+              st.setStrengthMode(m);
+              notify(m === 'strava' ? 'Strength days now use Strava workouts' : 'Strength days back to the plan’s A/B lifts');
+            }}
+            options={[{ value: 'strava', label: 'Strava workouts' }, { value: 'plan', label: 'Plan A/B lifts' }]}
+          />
+          <p className="faint" style={{ fontSize: 12.5, marginTop: 6, lineHeight: 1.45 }}>
+            Strava workouts: do a Strength for Running session in Strava, plus a short top-up the app adds for anything that week misses. Changes apply from this week on; logged sessions stay as they are.
+          </p>
+        </div>
+        <div className="field">
           <label>Weight units</label>
           <Segmented value={settings.units} onChange={(units) => st.setSettings({ units })} options={[{ value: 'lb', label: 'Pounds' }, { value: 'kg', label: 'Kilograms' }]} />
         </div>

@@ -400,3 +400,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .tbl.halves td, .tbl.halves th { text-align: center; padding: 7px 4px; }
 .tbl.halves td:first-child, .tbl.halves th:first-child { text-align: left; }
 .weekzones { display: grid; grid-template-columns: 34px 1fr 38px; align-items: center; gap: 8px; font-size: 12px; margin-top: 6px; }
+
+/* ---------------------------------------------------------------- strava strength */
+.strava-wo { border-top: 3px solid #FC4C02; }
+.strava-btn { background: #FC4C02 !important; border-color: #FC4C02 !important; color: #fff !important; text-decoration: none; justify-content: center; }
+.pick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 6px; color: inherit; font: inherit; cursor: pointer; }
+.pick.on { border-color: var(--strength); }
+.sv-ex { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; gap: 10px; }
+.sv-ex:first-child { border-top: 0; }
+.makeup { border-left: 4px solid var(--strength); }

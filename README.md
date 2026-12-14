@@ -82,3 +82,15 @@ Each synced run also pulls Strava's second-by-second heart rate, cadence and spe
 | Load ramp | Last 7 days vs 4-week average; long run share of week | ≤1.3×, ≤40% | Long run 45–50% of the week |
 
 The logic lives in `src/lib/coach.ts`. The heart-rate zones match your Strava zones.
+
+## Strength days via Strava "Strength for Running"
+
+Strength days are Strava's guided workouts by default (switch back to the plan's A/B lifts in Guide → Settings). The app picks the workout for each day, the workout is recorded in Strava, and sync ticks it off. It's matched by name, so doing a different workout or doing it on another day is fine.
+
+| Phase | Mon (slot A) | Thu (slot B) | Auto top-up (~10 min) |
+|---|---|---|---|
+| R2 + weeks 1–4 | Lower legs & feet | Trunk & hips | Hops (Mon), single-leg calf lowering with an extra left set (Thu) |
+| Weeks 5–8 | Impact & landings | Power & propulsion | Tibialis raises (Mon), cable hip abduction + Pallof press (Thu) |
+| Weeks 9–12 | Power & propulsion | Impact & landings | Same as weeks 5–8 |
+
+Top-ups are worked out from what the week's workouts cover (calves ×2, shins, hops, hip stability, posterior chain, single-leg, trunk), so swapping a workout updates them. Progress shows a weekly strength-coverage grid. The workout catalogue is `src/data/stravaStrength.ts`.

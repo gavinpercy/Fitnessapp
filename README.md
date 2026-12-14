@@ -1,5 +1,7 @@
 # Durability Block
 
+![Screenshots](docs/screenshots.png)
+
 A phone-first web app for a 12-week post-marathon durability block, built on three pillars:
 **running**, **strength** and **mobility**. It ships pre-loaded with the full plan
 (two recovery weeks, Dec 7–20, then weeks 1–12, Dec 21 – Mar 14). You log each session and

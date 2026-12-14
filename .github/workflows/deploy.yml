@@ -66,6 +66,13 @@ jobs:
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "::notice::Strava sync server: $URL (Strava 'Authorization Callback Domain' must be ${URL#https://})"
 
+          # Sanity-check the secrets' shape without revealing them.
+          sleep 5
+          CHECK=$(curl -fsS "$URL/" || echo '{}')
+          echo "::notice::Sync server self-check: $CHECK"
+          echo "$CHECK" | jq -e '.clientIdLooksValid' >/dev/null || echo "::warning::STRAVA_CLIENT_ID should be just the number shown as 'Client ID' on strava.com/settings/api"
+          echo "$CHECK" | jq -e '.secretLooksValid' >/dev/null || echo "::warning::STRAVA_CLIENT_SECRET doesn't look like a Strava Client Secret (40 letters/numbers). Re-copy it after tapping 'show'."
+
   build:
     needs: strava-worker
     runs-on: ubuntu-latest

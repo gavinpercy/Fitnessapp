@@ -32,7 +32,7 @@ export default {
     try {
       switch (url.pathname) {
         case '/':
-          return json({ ok: true, service: 'durability-strava', configured: !!(env.STRAVA_CLIENT_ID && env.STRAVA_CLIENT_SECRET) }, cors);
+          return json({ ok: true, service: 'durability-strava', configured: !!(clientId(env) && clientSecret(env)), clientIdLooksValid: /^\d+$/.test(clientId(env)), secretLooksValid: /^[0-9a-f]{40}$/.test(clientSecret(env)) }, cors);
         case '/connect':
           return connect(url, env);
         case '/callback':
@@ -103,13 +103,22 @@ function pairKey(req) {
   return key;
 }
 
+const clientId = (env) => String(env.STRAVA_CLIENT_ID || '').trim();
+const clientSecret = (env) => String(env.STRAVA_CLIENT_SECRET || '').trim();
+
 async function stravaToken(env, params) {
   const res = await fetch(`${STRAVA}/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: env.STRAVA_CLIENT_ID, client_secret: env.STRAVA_CLIENT_SECRET, ...params }),
+    body: new URLSearchParams({ client_id: clientId(env), client_secret: clientSecret(env), ...params }),
   });
-  if (!res.ok) throw new HttpError(res.status === 400 || res.status === 401 ? 401 : 502, 'strava_token_failed', `Strava token request failed (${res.status})`);
+  if (!res.ok) {
+    // Strava says which field it rejected, e.g. [{ resource: 'Application', field: 'client_secret', code: 'invalid' }]
+    const body = await res.json().catch(() => ({}));
+    const fields = (body.errors || []).map((e) => `${e.field || e.resource}`).join(',');
+    const code = /client_secret|client_id|Application/.test(fields) ? 'bad_client' : /code/.test(fields) ? 'bad_code' : 'strava_token_failed';
+    throw new HttpError(res.status === 400 || res.status === 401 ? 401 : 502, code, `Strava token request failed (${res.status}${fields ? `: ${fields}` : ''})`);
+  }
   return res.json();
 }
 
@@ -147,10 +156,10 @@ async function stravaGet(env, key, path) {
 function connect(url, env) {
   const key = url.searchParams.get('key') || '';
   if (!KEY_RE.test(key)) return page(env, 'Link expired', 'Open Durability and tap <b>Connect with Strava</b> again.', false);
-  if (!env.STRAVA_CLIENT_ID) return page(env, 'Not set up yet', 'The Strava client ID is missing on the sync server.', false);
+  if (!clientId(env)) return page(env, 'Not set up yet', 'The Strava client ID is missing on the sync server.', false);
   const auth = new URL(`${STRAVA}/oauth/authorize`);
   auth.search = new URLSearchParams({
-    client_id: env.STRAVA_CLIENT_ID,
+    client_id: clientId(env),
     redirect_uri: `${url.origin}/callback`,
     response_type: 'code',
     approval_prompt: 'auto',
@@ -168,7 +177,21 @@ async function callback(url, env) {
   if (!KEY_RE.test(key)) return page(env, 'Link expired', 'Open Durability and tap <b>Connect with Strava</b> again.', false);
   if (!/activity:read/.test(scope))
     return page(env, 'One more tick needed', 'Durability needs permission to <b>view your activities</b>. Go back and connect again, leaving that box ticked.', false);
-  const t = await stravaToken(env, { code, grant_type: 'authorization_code' });
+  let t;
+  try {
+    t = await stravaToken(env, { code, grant_type: 'authorization_code' });
+  } catch (e) {
+    if (e.code === 'bad_code')
+      return page(env, 'Link already used', 'That Strava approval was already used or expired. Go back to Durability and tap <b>Connect with Strava</b> again.', false);
+    if (e.code === 'bad_client' || e.status === 401)
+      return page(
+        env,
+        'Strava rejected the app keys',
+        `The <b>Client Secret</b> saved in GitHub doesn’t match your Strava app. On strava.com/settings/api, tap <i>show</i> next to <b>Client Secret</b> (not the Access or Refresh Token), copy it into the GitHub secret STRAVA_CLIENT_SECRET, and re-run the deploy.<br><br><small>${esc(e.message)}</small>`,
+        false,
+      );
+    return page(env, 'Strava is having trouble', `Try again in a minute.<br><br><small>${esc(e.message)}</small>`, false);
+  }
   const rec = {
     access_token: t.access_token,
     refresh_token: t.refresh_token,

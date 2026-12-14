@@ -9,6 +9,7 @@ import type {
   Session,
   SessionLog,
   Settings,
+  StravaState,
   Week,
 } from './types';
 import { buildProgram, buildWeek, newId, EASY_HR } from './data/program';
@@ -23,6 +24,11 @@ interface State {
   checkIns: Record<string, CheckIn>;
   checkpoints: Partial<Record<CheckpointKey, Partial<Record<CheckpointTime, string>>>>;
   settings: Settings;
+  strava: StravaState;
+
+  // strava
+  setStrava: (p: Partial<StravaState>) => void;
+  applySync: (p: Pick<State, 'program' | 'logs'> & { imported: Record<string, string>; checkpoints?: State['checkpoints'] }) => void;
 
   // logging
   patchLog: (sessionId: string, patch: Partial<SessionLog>) => void;
@@ -102,6 +108,16 @@ export const useStore = create<State>()(
       checkIns: {},
       checkpoints: { z2pace: { start: '12:09' } },
       settings: DEFAULT_SETTINGS,
+      strava: { imported: {} },
+
+      setStrava: (p) => set((st) => ({ strava: { ...st.strava, ...p } })),
+      applySync: ({ program, logs, imported, checkpoints }) =>
+        set((st) => ({
+          program,
+          logs,
+          checkpoints: checkpoints ?? st.checkpoints,
+          strava: { ...st.strava, imported: { ...st.strava.imported, ...imported }, lastSync: new Date().toISOString() },
+        })),
 
       patchLog: (id, patch) =>
         set((st) => ({ logs: { ...st.logs, [id]: { ...st.logs[id], ...patch } } })),
@@ -328,6 +344,8 @@ export const useStore = create<State>()(
           checkIns: {},
           checkpoints: { z2pace: { start: '12:09' } },
           settings: get().settings,
+          // Keep the Strava link, but let past activities be imported again into the fresh plan.
+          strava: { ...get().strava, imported: {}, lastSync: undefined },
         }),
     }),
     {
@@ -339,6 +357,7 @@ export const useStore = create<State>()(
         checkIns: s.checkIns,
         checkpoints: s.checkpoints,
         settings: s.settings,
+        strava: s.strava,
       }),
     },
   ),

@@ -6,6 +6,7 @@ import { PHASE_INFO } from '../data/program';
 import { SessionCard, sessionMeta } from '../components/SessionCard';
 import { Icon, PILLAR_ICON } from '../components/Icon';
 import { Ring } from '../components/common';
+import { StravaToday } from '../components/Strava';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -59,6 +60,7 @@ export function Today() {
   return (
     <>
       <Head eyebrow={`${DOW_LONG[pos.day]}, ${fmtShort(now)}`} title={greeting()} />
+      <StravaToday />
 
       {/* Week hero */}
       <div className="card hero">

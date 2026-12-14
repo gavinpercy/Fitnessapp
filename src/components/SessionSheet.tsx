@@ -8,6 +8,7 @@ import { weekDays } from '../lib/plan';
 import { Icon, PILLAR_ICON, PILLAR_LABEL } from './Icon';
 import { PainScale, Sheet, ShinAdvice, Segmented } from './common';
 import { ItemEditor } from './ItemEditor';
+import { FromStrava } from './Strava';
 
 export function SessionSheetHost() {
   const open = useUI((s) => s.open);
@@ -263,7 +264,8 @@ function RunPanel({ session, week, log, patch }: { session: Session; week: Week;
         </div>
       </details>
 
-      <div className="section-title"><h2>Log your run</h2></div>
+      <div className="section-title"><h2>Log your run</h2>{log.strava && <span className="faint" style={{ fontSize: 12.5 }}>edit anything below</span>}</div>
+      {log.strava && <FromStrava id={log.strava.id} name={log.strava.name} />}
       <div className="grid2">
         <div className="field">
           <label>Distance (mi)</label>

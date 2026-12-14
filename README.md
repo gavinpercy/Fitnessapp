@@ -18,9 +18,18 @@ change the plan when a week doesn't go to script.
 | **Progress** | Weekly miles (planned vs done), a consistency heat-map, Zone 2 pace trend, left-vs-right checkpoint gaps, strength progression and a shin-pain trend. |
 | **Guide** | HR zones, lifting phases, the rules (shin pain, left side first, TFL, cadence, mileage, hops), an editable pre-run routine, and settings. |
 
+## Strava sync (runs from your Coros, logged automatically)
+
+Once connected, every run that reaches Strava is logged against the right day: distance, time,
+avg HR, cadence and pace. If you ran a day early or late, the session moves with you. On check
+weeks the Zone 2 pace is filled in from your laps. Anything you typed in by hand is kept.
+
+It needs a small free sync server (Cloudflare Worker, in `worker/`) that holds the Strava login.
+The deploy workflow sets that up for you. **One-time setup: [docs/STRAVA_SETUP.md](docs/STRAVA_SETUP.md).**
+
 ## Your data
 
-Everything is stored on the device (browser `localStorage`). Nothing is sent anywhere.
+Your plan and logs are stored on the device (browser `localStorage`). Only Strava activities come in from outside; nothing is sent out.
 Use **Guide → Settings → Export** to download a JSON backup, and **Import** to restore it
 or move it to another device.
 
@@ -52,6 +61,8 @@ One-time setup: in the repo, go to **Settings → Pages → Build and deployment
 - `src/data/library.ts` — exercise swap suggestions and "add session" templates.
 - `src/store.ts` — app state and every edit action (move, swap, repeat mileage…), persisted to localStorage.
 - `src/screens/*` — Today, Plan, Progress, Guide.
+- `src/lib/strava.ts`, `src/lib/useStrava.ts` — Strava client, activity → session matching, auto-sync.
+- `worker/` — the Strava sync server (Cloudflare Worker).
 - `src/components/*` — session sheet, check-in, charts, shared UI.
 
 Colours: run `#EE7044` (ember), strength `#2BB3A3` (teal), mobility `#9B8CF2` (violet) on a deep slate base.

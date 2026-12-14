@@ -15,7 +15,59 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Deploys the Strava sync server to Cloudflare Workers. Skipped (and the app builds without
+  # Strava) until the four secrets in docs/STRAVA_SETUP.md are added to the repo.
+  strava-worker:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+      STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+    steps:
+      - id: check
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$STRAVA_CLIENT_ID" ] && [ -n "$STRAVA_CLIENT_SECRET" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Strava sync not configured yet (see docs/STRAVA_SETUP.md). Building the app without it."
+          fi
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: deploy
+        if: steps.check.outputs.ready == 'true'
+        working-directory: worker
+        run: |
+          set -euo pipefail
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          TITLE="durability-strava-tokens"
+          KV_ID=$(curl -fsS -H "$AUTH" "$API?per_page=100" | jq -r --arg t "$TITLE" '.result[] | select(.title==$t) | .id' | head -1)
+          if [ -z "$KV_ID" ]; then
+            KV_ID=$(curl -fsS -X POST -H "$AUTH" -H "Content-Type: application/json" -d "{\"title\":\"$TITLE\"}" "$API" | jq -r '.result.id')
+          fi
+          sed -i "s/__KV_ID__/$KV_ID/" wrangler.toml
+
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          APP_URL="https://$OWNER.github.io/${{ github.event.repository.name }}/"
+          npx -y wrangler@4 deploy --var "APP_URL:$APP_URL" 2>&1 | tee deploy.log
+          jq -n --arg id "$STRAVA_CLIENT_ID" --arg secret "$STRAVA_CLIENT_SECRET" \
+            '{STRAVA_CLIENT_ID: $id, STRAVA_CLIENT_SECRET: $secret}' > secrets.json
+          npx -y wrangler@4 secret bulk secrets.json
+          rm secrets.json
+
+          URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "::notice::Strava sync server: $URL (Strava 'Authorization Callback Domain' must be ${URL#https://})"
+
   build:
+    needs: strava-worker
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,9 +77,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_STRAVA_URL: ${{ vars.STRAVA_WORKER_URL || needs.strava-worker.outputs.url }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
   deploy:
     needs: build
     runs-on: ubuntu-latest

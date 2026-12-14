@@ -96,6 +96,8 @@ export interface SessionLog {
   sets?: Record<string, SetLog[]>;
   checks?: Record<string, boolean>;
   notes?: string;
+  /** Set when the session was filled in from a Strava activity. */
+  strava?: { id: number; name: string; at: string };
 }
 
 export interface CheckIn {
@@ -123,4 +125,17 @@ export interface Settings {
   startDate: string;
   units: 'lb' | 'kg';
   easyPace: number; // min per mile, for time estimates
+  /** Strava sync server URL; overrides the one built into the app. */
+  stravaUrl?: string;
+}
+
+export interface StravaState {
+  /** Random pairing key shared with the sync server. Acts as a password: never exported. */
+  key?: string;
+  connected?: boolean;
+  athlete?: string;
+  lastSync?: string;
+  /** Strava activity id → session id it was logged to, or "-" when it didn't fit the plan. */
+  imported: Record<string, string>;
+  dismissed?: boolean;
 }

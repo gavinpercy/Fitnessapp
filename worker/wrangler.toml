@@ -1,0 +1,13 @@
+# Durability Block — Strava sync server.
+# Deployed by .github/workflows/deploy.yml; the KV id below is filled in by that workflow.
+name = "durability-strava"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "TOKENS"
+id = "__KV_ID__"
+
+# APP_URL is passed at deploy time (--var APP_URL:…) so it follows the repo's GitHub Pages URL.
+# STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are worker secrets, uploaded by the workflow.

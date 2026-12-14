@@ -6,6 +6,7 @@ import { Guide } from './screens/Guide';
 import { SessionSheetHost } from './components/SessionSheet';
 import { CheckInHost } from './components/CheckInSheet';
 import { Icon } from './components/Icon';
+import { useStravaAutoSync } from './lib/useStrava';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'today' },
@@ -16,6 +17,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 
 export default function App() {
   const { tab, setTab, toast } = useUI();
+  useStravaAutoSync();
   return (
     <>
       <main className="app">

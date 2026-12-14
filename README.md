@@ -70,6 +70,8 @@ They were checked for colour-blind separation and contrast.
 
 ## Today: one coach's brief
 
+![Coach's brief](docs/brief.png)
+
 Today is a single card, read top to bottom:
 
 1. **Today's call**: the 10-second morning check (shins, outer hip, glute med), then *Good to go / Train, but adjust / Rest*, with one-tap Shorten or Skip.

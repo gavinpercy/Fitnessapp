@@ -1,0 +1,56 @@
+# Durability Block
+
+A phone-first web app for a 12-week post-marathon durability block, built on three pillars:
+**running**, **strength** and **mobility**. It ships pre-loaded with the full plan
+(two recovery weeks, Dec 7–20, then weeks 1–12, Dec 21 – Mar 14). You log each session and
+change the plan when a week doesn't go to script.
+
+## What it does
+
+| Screen | What you do there |
+| --- | --- |
+| **Today** | See today's sessions, the week's progress rings for each pillar, and what's up next. Tick a session off in one tap, or open it to log details. |
+| **Plan** | Scroll through all 14 weeks. Tap **Edit week** to swap two days, add a session, or open any session to move, edit or remove it. The **⋯** menu has *repeat last week's mileage*, *skip hops* and *reset week to original*. |
+| **Session sheet** | Runs: distance, time, avg HR, cadence, shin pain (0–10, using the plan's traffic-light rule) and auto pace. Strength: weight × reps for each set, with last time's numbers and an "add weight" nudge. Swap an exercise for this session or for every later week. Mobility: a checklist. |
+| **Weekly check-in** | Rate the week. Shin pain of 3–5 gives a one-tap "hold mileage + skip hops" for next week. Rough weeks offer "push the plan back a week". |
+| **Progress** | Weekly miles (planned vs done), a consistency heat-map, Zone 2 pace trend, left-vs-right checkpoint gaps, strength progression and a shin-pain trend. |
+| **Guide** | HR zones, lifting phases, the rules (shin pain, left side first, TFL, cadence, mileage, hops), an editable pre-run routine, and settings. |
+
+## Your data
+
+Everything is stored on the device (browser `localStorage`). Nothing is sent anywhere.
+Use **Guide → Settings → Export** to download a JSON backup, and **Import** to restore it
+or move it to another device.
+
+## Run locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in dist/
+```
+
+Add `?date=2027-01-18` to the URL to preview the app as if it were another day.
+
+## Install on your phone
+
+The app is a PWA and works offline once loaded. Deploy it (below), open the URL on your phone, then:
+- **iPhone (Safari):** Share → *Add to Home Screen*
+- **Android (Chrome):** ⋮ → *Install app*
+
+## Deploy (GitHub Pages)
+
+`.github/workflows/deploy.yml` builds the app and publishes it on every push to `main`.
+One-time setup: in the repo, go to **Settings → Pages → Build and deployment → Source** and choose
+**GitHub Actions**. The site will be at `https://<user>.github.io/<repo>/`.
+
+## Where things live
+
+- `src/data/program.ts` — the original plan, encoded from the PDF (runs, Strength A/B by phase, hops, mobility). "Reset week" rebuilds from here.
+- `src/data/library.ts` — exercise swap suggestions and "add session" templates.
+- `src/store.ts` — app state and every edit action (move, swap, repeat mileage…), persisted to localStorage.
+- `src/screens/*` — Today, Plan, Progress, Guide.
+- `src/components/*` — session sheet, check-in, charts, shared UI.
+
+Colours: run `#EE7044` (ember), strength `#2BB3A3` (teal), mobility `#9B8CF2` (violet) on a deep slate base.
+They were checked for colour-blind separation and contrast.

@@ -1,0 +1,126 @@
+export type Pillar = 'run' | 'strength' | 'mobility' | 'cross' | 'test' | 'rest';
+
+export type RunKind = 'easy' | 'long' | 'strides' | 'hills' | 'steady' | 'z2check' | 'recovery';
+
+export type Phase = 'recovery' | 'base' | 'build' | 'heavy';
+
+/** One exercise, drill or mobility move. */
+export interface Item {
+  id: string;
+  /** Stable template key, used to find "the same exercise" in other weeks. */
+  key: string;
+  name: string;
+  equipment?: string;
+  /** Number of working sets (strength) — used to build log rows. */
+  sets?: number;
+  /** Reps / time / distance per set, e.g. "12", "10/leg", "20 m", "30 s/side". */
+  reps?: string;
+  /** Free text dose for mobility & drills, e.g. "2×45 s per side". */
+  dose?: string;
+  /** e.g. "heavy", "loaded", "moderate" */
+  load?: string;
+  note?: string;
+  leftFirst?: boolean;
+  extraLeftSet?: boolean;
+  /** Hops block items sit at the start of strength sessions. */
+  block?: 'hops' | 'main';
+  tracksWeight?: boolean;
+}
+
+export interface RunTarget {
+  miles: number;
+  kind: RunKind;
+  /** Short workout tag, e.g. "+ 6 hill strides" */
+  workout?: string;
+  hr: string;
+}
+
+export interface Session {
+  id: string;
+  key: string;
+  pillar: Pillar;
+  title: string;
+  subtitle?: string;
+  minutes?: number;
+  run?: RunTarget;
+  items: Item[];
+  optional?: boolean;
+  note?: string;
+  /** Checkpoint timepoint linked to a test session. */
+  checkpoint?: CheckpointTime;
+  edited?: boolean;
+}
+
+export interface Day {
+  sessions: Session[];
+}
+
+export interface Week {
+  id: string;
+  /** 0 and -1 are recovery weeks; 1–12 the block. */
+  num: number;
+  label: string;
+  short: string;
+  phase: Phase;
+  lighter: boolean;
+  focus: string;
+  rir?: string;
+  days: Day[]; // Mon..Sun
+}
+
+export interface Program {
+  weeks: Week[];
+  preRun: Item[];
+}
+
+export interface SetLog {
+  w?: string;
+  r?: string;
+  done?: boolean;
+}
+
+export interface RunLog {
+  miles?: string;
+  minutes?: string;
+  avgHr?: string;
+  cadence?: string;
+  shin?: number;
+  rpe?: number;
+}
+
+export interface SessionLog {
+  done?: boolean;
+  skipped?: boolean;
+  at?: string;
+  run?: RunLog;
+  sets?: Record<string, SetLog[]>;
+  checks?: Record<string, boolean>;
+  notes?: string;
+}
+
+export interface CheckIn {
+  feel?: number; // 1-5
+  shinMax?: number; // 0-10
+  legs?: 'fresh' | 'normal' | 'heavy' | 'sore';
+  sleep?: string;
+  notes?: string;
+  savedAt?: string;
+}
+
+export type CheckpointTime = 'start' | 'w4' | 'w8' | 'w12';
+
+export type CheckpointKey =
+  | 'ktwL'
+  | 'ktwR'
+  | 'calfL'
+  | 'calfR'
+  | 'bridgeL'
+  | 'bridgeR'
+  | 'z2pace';
+
+export interface Settings {
+  /** Monday of recovery week 1 (ISO yyyy-mm-dd). */
+  startDate: string;
+  units: 'lb' | 'kg';
+  easyPace: number; // min per mile, for time estimates
+}
